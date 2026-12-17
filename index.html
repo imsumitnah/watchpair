@@ -95,6 +95,9 @@
   .vol input{width:110px;accent-color:var(--accent)}
   .controls .leave{margin-left:auto}
   .support{font-size:13px;color:#f3d89a}
+  .yt-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  #ytWrap{position:absolute;inset:0;background:#000}
+  #ytWrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 
   .side{display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
   .side h3{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:14px 14px 8px}
@@ -140,7 +143,7 @@
       Watchpair
     </span>
     <h1>Watch the same screen, <em>together.</em></h1>
-    <p class="lead">Share a movie tab, a game or a lecture with one friend and talk while you both watch. No account, no install.</p>
+    <p class="lead">Share a tab, a game or a lecture, or watch a YouTube video in sync, with one friend and talk while you both watch. No account, no install.</p>
     <ol class="steps">
       <li>Create a room and copy the invite link.</li>
       <li>Send it to your friend. They open it and press Join.</li>
@@ -182,6 +185,7 @@
     <div class="main-col">
       <section class="stage-wrap" id="stageWrap" aria-label="Shared screen">
         <video id="stageVideo" playsinline autoplay hidden></video>
+        <div id="ytWrap" hidden><div id="ytHost"></div></div>
         <div class="stage-empty" id="stageEmpty">
           <svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.4"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
           <h2 id="emptyTitle">Waiting for your friend</h2>
@@ -196,6 +200,10 @@
         <button class="btn primary" id="shareBtn" type="button">
           <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M12 13V8M9.5 10.5 12 8l2.5 2.5"/></svg>
           <span>Share screen</span>
+        </button>
+        <button class="btn" id="ytBtn" type="button">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9.5v5l4.5-2.5z"/></svg>
+          <span>YouTube</span>
         </button>
         <button class="btn" id="micBtn" type="button" data-mic="off" aria-pressed="false">
           <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg>
@@ -213,6 +221,10 @@
           <span>Leave</span>
         </button>
       </div>
+      <form class="yt-form" id="ytForm" hidden autocomplete="off">
+        <input class="input" id="ytUrl" inputmode="url" placeholder="Paste a YouTube link" aria-label="YouTube link">
+        <button class="btn primary" type="submit">Watch together</button>
+      </form>
       <p class="support" id="supportNote" hidden>This browser can't share a screen. You can still watch, talk and chat. To share, use Chrome, Edge or Firefox on a computer, or the Watchpair Android app on a phone.</p>
     </div>
 
@@ -311,6 +323,9 @@
   let remoteScreenStream = null, remoteScreenCall = null, remoteVoiceCall = null;
   let remoteMic = false, remoteSharing = false;
   let wake = null, audioHintShown = false;
+  // YouTube watch-together state
+  let yt = null, ytActive = false, ytId = '', ytStart = 0, ytIgnoreUntil = 0, ytFirstPlayUntil = 0;
+  let ytLastT = 0, ytLastWall = 0, ytLastPlaying = false, ytPoll = null, ytApiPromise = null, ytPlayerPromise = null;
 
   const native = typeof window.AndroidBridge !== 'undefined'; // true inside the Watchpair Android app
   const canShare = native || !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
@@ -353,14 +368,15 @@
 
   function renderStage() {
     const v = $('#stageVideo'), pip = $('#pip');
-    const mode = remoteScreenStream ? 'remote' : (screenStream ? 'local' : 'empty');
+    const mode = remoteScreenStream ? 'remote' : (screenStream ? 'local' : (ytActive ? 'yt' : 'empty'));
     // In the Android app the phone would show itself in a loop, so there is no local preview.
     const hideLocal = mode === 'local' && native;
     const src = mode === 'remote' ? remoteScreenStream : (mode === 'local' && !hideLocal) ? screenStream : null;
     if (v.srcObject !== src) { v.srcObject = src; if (src) tryPlay(v); }
     v.muted = mode !== 'remote';
     v.hidden = !src;
-    $('#stageEmpty').hidden = !!src;
+    $('#stageEmpty').hidden = !!src || mode === 'yt';
+    $('#ytWrap').hidden = mode !== 'yt';
 
     const showPip = mode === 'remote' && !!screenStream && !native;
     pip.hidden = !showPip;
@@ -368,7 +384,7 @@
     if (!showPip && pip.srcObject) pip.srcObject = null;
 
     const badge = $('#stageBadge');
-    badge.hidden = mode === 'empty';
+    badge.hidden = mode === 'empty' || mode === 'yt';
     badge.textContent = mode === 'remote' ? remoteName + "'s screen" : mode === 'local' ? 'You are sharing' + (connected ? '. ' + remoteName + ' can see this.' : '') : '';
 
     if (mode === 'empty' || hideLocal) {
@@ -386,7 +402,7 @@
         hint = 'This can take a few seconds.';
       } else {
         title = 'Nobody is sharing yet';
-        hint = 'Press Share screen to show a tab, window or your whole screen to ' + remoteName + '.';
+        hint = 'Press Share screen to show a tab, window or your whole screen to ' + remoteName + ', or press YouTube to watch a video together.';
       }
       $('#emptyTitle').textContent = title;
       $('#emptyHint').textContent = hint;
@@ -399,6 +415,10 @@
     share.querySelector('span').textContent = screenStream ? 'Stop sharing' : (native ? 'Share phone screen' : 'Share screen');
     share.disabled = !canShare;
     $('#supportNote').hidden = canShare;
+
+    const yb = $('#ytBtn');
+    yb.className = 'btn' + (ytActive ? ' danger' : '');
+    yb.querySelector('span').textContent = ytActive ? 'Stop YouTube' : 'YouTube';
 
     const mic = $('#micBtn');
     mic.dataset.mic = micStream ? 'on' : 'off';
@@ -455,6 +475,9 @@
       case 'full':
         leaveRoom('That room already has two people.');
         break;
+      case 'yt':
+        if (connected) ytRemote(msg);
+        break;
       case 'chat':
         if (connected && typeof msg.text === 'string') addChat(remoteName, msg.text.slice(0, 500), false);
         break;
@@ -506,7 +529,7 @@
     call.on('stream', (s) => {
       if (seen === s) return;
       seen = s;
-      if (kind === 'screen') { remoteScreenStream = s; renderAll(); } else playVoice(s);
+      if (kind === 'screen') { if (ytActive) ytClose(false); remoteScreenStream = s; renderAll(); } else playVoice(s);
     });
     call.on('close', () => {
       if (kind === 'screen' && remoteScreenCall === call) dropRemoteScreen();
@@ -575,6 +598,7 @@
   function startOutgoing() {
     if (screenStream) { send({ t: 'screen', on: true }); callScreen(); }
     if (micStream) { send({ t: 'mic', on: true }); callVoice(); }
+    if (ytActive) send(ytSnapshot());
   }
 
   /* ---------- Media: your screen and mic ---------- */
@@ -590,6 +614,7 @@
       return;
     }
     screenStream = s;
+    if (ytActive) ytClose(true); // sharing a screen replaces the YouTube video for both people
     const vt = s.getVideoTracks()[0];
     if (vt) {
       try { vt.contentHint = 'motion'; } catch { /* ignore */ }
@@ -661,6 +686,7 @@
 
   function beginNativeShare() {
     screenStream = nativeStream;
+    if (ytActive) ytClose(true);
     const vt = screenStream.getVideoTracks()[0];
     if (vt) { try { vt.contentHint = 'detail'; } catch { /* ignore */ } }
     // A still screen sends no new frames, so redraw the last one a few times a second.
@@ -698,6 +724,219 @@
     safeClose(voiceCall); voiceCall = null;
     send({ t: 'mic', on: false });
     if (inRoom) renderAll();
+  }
+
+  /* ---------- YouTube: watch together ---------- */
+  // Both people load the same video in the official YouTube player. Play, pause and seeking are
+  // sent over the data channel so the two players stay in step. Nothing is screen-captured, so it
+  // works on phones too. Videos whose owner blocks embedding cannot play here.
+  const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+
+  function parseStart(v) {
+    if (!v) return 0;
+    if (/^\d+$/.test(v)) return Math.min(Number(v), 259200);
+    const m = v.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+    if (!m) return 0;
+    return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+  }
+
+  function parseYouTube(input) {
+    const raw = String(input || '').trim();
+    if (!raw) return null;
+    if (YT_ID.test(raw)) return { id: raw, start: 0 };
+    let u;
+    try { u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : 'https://' + raw); } catch { return null; }
+    const host = u.hostname.replace(/^www\.|^m\.|^music\./, '');
+    let id = '';
+    if (host === 'youtu.be') {
+      id = u.pathname.slice(1).split('/')[0];
+    } else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      if (u.pathname === '/watch') id = u.searchParams.get('v') || '';
+      else {
+        const m = u.pathname.match(/^\/(?:shorts|embed|live|v)\/([^/?#]+)/);
+        if (m) id = m[1];
+      }
+    }
+    if (!YT_ID.test(id)) return null;
+    return { id, start: parseStart(u.searchParams.get('t') || u.searchParams.get('start')) };
+  }
+
+  function loadYtApi() {
+    if (window.YT && window.YT.Player) return Promise.resolve();
+    if (ytApiPromise) return ytApiPromise;
+    ytApiPromise = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { ytApiPromise = null; reject(new Error('timeout')); }, 15000);
+      window.onYouTubeIframeAPIReady = () => { clearTimeout(timer); resolve(); };
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.onerror = () => { clearTimeout(timer); ytApiPromise = null; reject(new Error('blocked')); };
+      document.head.appendChild(s);
+    });
+    return ytApiPromise;
+  }
+
+  function ensurePlayer() {
+    if (yt) return Promise.resolve(yt);
+    if (ytPlayerPromise) return ytPlayerPromise;
+    ytPlayerPromise = loadYtApi().then(() => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('timeout')), 15000);
+      const cfg = {
+        width: '100%',
+        height: '100%',
+        playerVars: { playsinline: 1, rel: 0, enablejsapi: 1 },
+        events: {
+          onReady: (e) => { clearTimeout(timer); yt = e.target; resolve(yt); },
+          onStateChange: ytOnState,
+          onError: ytOnError,
+          onAutoplayBlocked: () => toast('Your browser blocked autoplay. Tap the video to start it.', 6000)
+        }
+      };
+      if (/^https?:$/.test(location.protocol)) cfg.playerVars.origin = location.origin;
+      new window.YT.Player('ytHost', cfg);
+    })).catch((e) => { ytPlayerPromise = null; throw e; });
+    return ytPlayerPromise;
+  }
+
+  function ytWithIgnore(fn) {
+    ytIgnoreUntil = performance.now() + 1500; // events caused by our own commands are not echoed back
+    try { fn(); } catch { /* ignore */ }
+  }
+
+  function ytTrack(p) {
+    try {
+      ytLastT = p.getCurrentTime();
+      ytLastWall = performance.now();
+      ytLastPlaying = p.getPlayerState() === window.YT.PlayerState.PLAYING;
+    } catch { /* ignore */ }
+  }
+
+  function ytOnState(e) {
+    if (!ytActive || !e.target) return;
+    const p = e.target;
+    const PS = window.YT.PlayerState;
+    const now = performance.now();
+    if (e.data === PS.PLAYING && now < ytFirstPlayUntil) {
+      ytFirstPlayUntil = 0; // the first start after loading is not a user action
+    } else if (now >= ytIgnoreUntil) {
+      if (e.data === PS.PLAYING) send({ t: 'yt', a: 'play', time: p.getCurrentTime() });
+      else if (e.data === PS.PAUSED) send({ t: 'yt', a: 'pause', time: p.getCurrentTime() });
+    }
+    ytTrack(p);
+  }
+
+  function ytOnError(e) {
+    const code = e && e.data;
+    let msg = 'YouTube could not play this video.';
+    if (code === 100) msg = 'This video is private or was removed.';
+    else if (code === 101 || code === 150) msg = "The owner of this video doesn't allow it to play outside YouTube. Try another video.";
+    else if (code === 153) msg = 'YouTube refused to play here. Open Watchpair from its https:// address.';
+    toast(msg, 6000);
+    ytClose(true);
+  }
+
+  // Catches seeks made while paused, which send no state event.
+  function ytPollTick() {
+    if (!yt || !ytActive || typeof yt.getCurrentTime !== 'function') return;
+    const now = performance.now();
+    let cur, st;
+    try { cur = yt.getCurrentTime(); st = yt.getPlayerState(); } catch { return; }
+    const PS = window.YT.PlayerState;
+    if (now >= ytIgnoreUntil && st !== PS.BUFFERING) {
+      const expected = ytLastPlaying ? ytLastT + (now - ytLastWall) / 1000 : ytLastT;
+      if (Math.abs(cur - expected) > 1.5) send({ t: 'yt', a: 'seek', time: cur });
+    }
+    ytLastT = cur;
+    ytLastWall = now;
+    ytLastPlaying = st === PS.PLAYING;
+  }
+
+  async function ytOpen(id, start, playing) {
+    ytActive = true;
+    ytId = id;
+    ytStart = start || 0;
+    renderAll();
+    let p;
+    try {
+      p = await ensurePlayer();
+    } catch {
+      if (ytActive && ytId === id) {
+        toast('Could not load YouTube. Check your internet connection.', 5000);
+        ytClose(true);
+      }
+      return false;
+    }
+    if (!ytActive || ytId !== id) return false;
+    ytFirstPlayUntil = performance.now() + 10000;
+    ytWithIgnore(() => {
+      if (playing) p.loadVideoById({ videoId: id, startSeconds: ytStart });
+      else p.cueVideoById({ videoId: id, startSeconds: ytStart });
+    });
+    ytLastT = ytStart;
+    ytLastWall = performance.now();
+    ytLastPlaying = !!playing;
+    clearInterval(ytPoll);
+    ytPoll = setInterval(ytPollTick, 500);
+    return true;
+  }
+
+  function ytClose(broadcast) {
+    if (!ytActive) return;
+    ytActive = false;
+    ytId = '';
+    clearInterval(ytPoll);
+    ytPoll = null;
+    try { if (yt && yt.stopVideo) yt.stopVideo(); } catch { /* ignore */ }
+    if (broadcast) send({ t: 'yt', a: 'close' });
+    if (inRoom) renderAll();
+  }
+
+  function ytSnapshot() {
+    let time = ytStart, playing = true;
+    try {
+      if (yt && yt.getCurrentTime) {
+        time = yt.getCurrentTime();
+        playing = yt.getPlayerState() === window.YT.PlayerState.PLAYING;
+      }
+    } catch { /* ignore */ }
+    return { t: 'yt', a: 'load', id: ytId, time, playing };
+  }
+
+  function ytApply(action, t) {
+    ytWithIgnore(() => {
+      if (Math.abs(yt.getCurrentTime() - t) > 1) yt.seekTo(t, true);
+      if (action === 'play') yt.playVideo();
+      else if (action === 'pause') yt.pauseVideo();
+    });
+    ytLastT = t;
+    ytLastWall = performance.now();
+    if (action === 'play') ytLastPlaying = true;
+    else if (action === 'pause') ytLastPlaying = false;
+  }
+
+  function ytRemote(msg) {
+    const t = Math.max(0, Math.min(Number(msg.time) || 0, 1e6));
+    if (msg.a === 'load') {
+      if (typeof msg.id !== 'string' || !YT_ID.test(msg.id)) return;
+      if (screenStream) stopShare();
+      if (ytActive && ytId === msg.id && yt) { ytApply(msg.playing === false ? 'pause' : 'play', t); return; }
+      ytOpen(msg.id, t, msg.playing !== false);
+    } else if (msg.a === 'play' || msg.a === 'pause' || msg.a === 'seek') {
+      if (ytActive && yt) ytApply(msg.a, t);
+    } else if (msg.a === 'close') {
+      ytClose(false);
+    }
+  }
+
+  async function startYouTube(p) {
+    if (remoteScreenStream || remoteSharing) {
+      toast(remoteName + ' is sharing a screen. Ask them to stop first.', 5000);
+      return;
+    }
+    if (screenStream) stopShare();
+    $('#ytForm').hidden = true;
+    $('#ytUrl').value = '';
+    send({ t: 'yt', a: 'load', id: p.id, time: p.start, playing: true });
+    await ytOpen(p.id, p.start, true);
   }
 
   /* ---------- Peer and room lifecycle ---------- */
@@ -829,6 +1068,8 @@
   function leaveRoom(msg) {
     if (leaving) return;
     leaving = true;
+    ytClose(false);
+    $('#ytForm').hidden = true;
     stopShare(); stopMic();
     dropRemoteScreen(); dropRemoteVoice();
     safeClose(screenCall); safeClose(voiceCall);
@@ -860,6 +1101,18 @@
 
   $('#shareBtn').addEventListener('click', toggleShare);
   $('#micBtn').addEventListener('click', toggleMic);
+  $('#ytBtn').addEventListener('click', () => {
+    if (ytActive) { ytClose(true); return; }
+    const f = $('#ytForm');
+    f.hidden = !f.hidden;
+    if (!f.hidden) $('#ytUrl').focus();
+  });
+  $('#ytForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const p = parseYouTube($('#ytUrl').value);
+    if (!p) { toast("That doesn't look like a YouTube link."); return; }
+    startYouTube(p);
+  });
   $('#leaveBtn').addEventListener('click', () => leaveRoom(''));
   $('#copyCode').addEventListener('click', () => copyText(code, 'Room code copied.'));
   $('#copyLink').addEventListener('click', () => {
