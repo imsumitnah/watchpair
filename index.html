@@ -3,18 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1220">
 <title>Watchpair</title>
-<meta name="description" content="Share a tab, window or screen with one friend and talk while you both watch. No sign-up.">
+<meta name="description" content="Open groups to watch together. Share a screen, watch YouTube in sync, talk and chat. Make a group for 2 people or up to 50.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
-  /* Layout: landing page is a two-column pitch + card. Room view is a stage with controls on the left, people and chat on the right. */
+  /* Layout: a lobby of group cards (search, category chips, size toggle), then a room with a stage, controls, people and chat. */
   :root{
-    --bg:#0d1518; --surface:#132026; --surface-2:#1a2a31; --line:#24373f;
-    --fg:#e7eff1; --muted:#8aa2a9;
-    --accent:#f2b84b; --accent-ink:#241a05;
-    --live:#4ade80; --danger:#ff6b6b; --danger-soft:#2b1618;
+    --bg:#0a1220; --header:#0d1626; --surface:#16202e; --surface-2:#1b2a3d; --line:#243449; --line-2:#34507a;
+    --fg:#e8eefb; --muted:#8a9ab4;
+    --accent:#1e90ff; --accent-hover:#3da2ff; --accent-ink:#ffffff; --blue-text:#4aa8ff;
+    --go:#34d27a; --live:#34d27a; --pink:#ff5d7a;
+    --danger:#ff6b6b; --danger-soft:#2b1618;
     --font-display:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
     --font-body:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
     --font-mono:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;
@@ -25,259 +27,415 @@
   body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-body);-webkit-font-smoothing:antialiased}
   [hidden]{display:none!important}
   h1,h2,h3,p,ol,ul{margin:0}
-  button,input{font:inherit;color:inherit}
-  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  button,input,select{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--accent-hover);outline-offset:2px}
   svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .pad-x{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 
-  .brand{display:inline-flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:700;font-size:20px;letter-spacing:-.01em}
-  .brand svg{width:30px;height:30px}
+  .brand{display:inline-flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:500;font-size:22px;letter-spacing:-.01em;color:var(--fg)}
+  .brand svg{width:34px;height:34px;flex:none}
 
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);cursor:pointer;font-weight:600;transition:background .15s,border-color .15s}
-  .btn:hover{border-color:#3a5760}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2);cursor:pointer;font-weight:500;transition:background .15s,border-color .15s;white-space:nowrap}
+  .btn:hover{border-color:var(--line-2)}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-  .btn.primary:hover{background:#f7c766;border-color:#f7c766}
+  .btn.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+  .btn.outline{background:transparent;border-color:var(--line-2);color:var(--blue-text)}
+  .btn.outline:hover{border-color:var(--accent)}
   .btn.danger{background:var(--danger-soft);border-color:#6b2a2a;color:#ffb3b3}
   .btn.danger:hover{border-color:var(--danger)}
   .btn.on{border-color:var(--live);color:var(--live)}
   .btn[disabled]{opacity:.5;cursor:not-allowed}
-  .btn .slash{display:none}
-  .btn[data-mic="off"] .slash{display:block}
+  .btn.small{min-height:34px;padding:0 12px;font-size:14px}
 
-  /* Home */
-  .home{max-width:1080px;margin:0 auto;min-height:100dvh;display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(28px,6vw,72px);align-items:center;
-    padding-block:clamp(24px,6vw,56px);padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
-  .pitch{display:flex;flex-direction:column;gap:22px;min-width:0}
-  .pitch h1{font-family:var(--font-display);font-weight:700;font-size:clamp(2.2rem,6vw,3.7rem);line-height:1.02;letter-spacing:-.025em;text-wrap:balance}
-  .pitch h1 em{font-style:normal;color:var(--accent)}
-  .pitch .lead{color:var(--muted);font-size:17px;max-width:46ch}
-  .steps{list-style:none;padding:0;display:grid;gap:10px;counter-reset:s;max-width:46ch}
-  .steps li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start;color:var(--fg)}
-  .steps li::before{content:counter(s);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);color:var(--accent);font:600 13px var(--font-mono)}
-  .tip{font-size:13px;color:var(--muted);max-width:52ch}
-  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,4vw,28px);display:grid;gap:18px;min-width:0}
-  .field label{display:block;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
-  .input{width:100%;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
-  .input::placeholder{color:#58727a}
+  .input,select.input{width:100%;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg)}
+  .input::placeholder{color:#5a6c88}
   .input.code{font-family:var(--font-mono);letter-spacing:.3em;text-transform:uppercase;font-size:18px;text-align:center}
-  .or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;letter-spacing:.07em;text-transform:uppercase}
-  .or::before,.or::after{content:"";height:1px;background:var(--line);flex:1}
-  .join-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
-  .note{padding:10px 12px;border-radius:10px;border:1px solid #4a3d1a;background:#231d0c;color:#f3d89a;font-size:14px}
+  .field{display:grid;gap:6px}
+  .field label,.field .lab{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
   .fine{font-size:13px;color:var(--muted)}
 
-  /* Room */
+  .av{width:var(--s,36px);height:var(--s,36px);border-radius:50%;display:grid;place-items:center;font:600 calc(var(--s,36px) * .4)/1 var(--font-display);color:#fff;flex:none;text-transform:uppercase;user-select:none}
+  .av.empty{background:transparent;border:1.5px dashed #34476a}
+  .av.more{width:auto;min-width:var(--s,36px);padding:0 12px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:13px;font-weight:500;font-family:var(--font-body)}
+
+  /* ---------- Lobby ---------- */
+  .top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding-block:18px 6px}
+  .top h1{font:500 clamp(1.3rem,3vw,2rem)/1.2 var(--font-display);text-align:center;text-wrap:balance}
+  .top .right{justify-self:end}
+  .user{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 14px 0 6px;border-radius:999px;border:1px solid var(--line-2);background:var(--header);cursor:pointer;max-width:100%}
+  .user:hover{border-color:var(--accent)}
+  .user .nm{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--blue-text);max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lobby-wrap{max-width:1500px;margin:0 auto;padding-block:0 40px}
+  .banner{margin:10px 0 0;padding:10px 14px;border-radius:8px;border:1px solid #4a3d1a;background:#231d0c;color:#f3d89a;font-size:14px}
+  .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+  .searchbar{display:flex;margin-top:14px;border:1px solid var(--line-2);border-radius:6px;background:var(--header);position:relative}
+  .searchbar>*{min-width:0}
+  .gear{width:54px;display:grid;place-items:center;background:transparent;border:0;border-right:1px solid var(--line-2);cursor:pointer;color:var(--blue-text)}
+  .gear:hover{background:var(--surface-2)}
+  .searchbar input{flex:1;min-width:0;background:transparent;border:0;padding:0 14px;min-height:46px;outline-offset:-2px}
+  .searchbar input::placeholder{color:#5a6c88}
+  .searchbar .go{display:inline-flex;align-items:center;gap:8px;padding:0 22px;background:transparent;border:0;border-left:1px solid var(--line-2);cursor:pointer;color:var(--fg)}
+  .searchbar .go:hover{background:var(--surface-2)}
+  .sizes{display:inline-flex;border-left:1px solid var(--line-2)}
+  .sizes button{min-width:62px;background:transparent;border:0;border-left:1px solid var(--line-2);cursor:pointer}
+  .sizes button:first-child{border-left:0}
+  .sizes button[aria-pressed="true"]{background:#10315a;color:var(--blue-text)}
+  .pop{position:absolute;left:0;top:calc(100% + 8px);z-index:20;min-width:260px;padding:14px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);box-shadow:0 12px 40px rgba(0,0,0,.5);display:grid;gap:10px}
+  .check{display:flex;align-items:center;gap:10px;cursor:pointer}
+  .check input{width:18px;height:18px;accent-color:var(--accent)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .chip{min-height:32px;padding:0 12px;border-radius:4px;border:1px solid var(--line-2);background:var(--header);cursor:pointer;font-size:14px;color:var(--fg)}
+  .chip:hover{border-color:var(--accent)}
+  .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  .grid{--cols:3;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:24px;margin-top:22px}
+  .grid.c1{--cols:1} .grid.c2{--cols:2} .grid.c3{--cols:3}
+  @media (max-width:1000px){.grid.c3{--cols:2}}
+  @media (max-width:680px){.grid.c1,.grid.c2,.grid.c3{--cols:1}.sizes{display:none}.grid{gap:14px}}
+  .gcard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px 20px;display:flex;flex-direction:column;gap:14px;min-width:0;min-height:260px}
+  .ghead{display:flex;gap:14px;align-items:flex-start;min-width:0}
+  .glogo{width:42px;height:42px;flex:none}
+  .gtitle{flex:1;min-width:0}
+  .gtitle h3{font:600 17px/1.3 var(--font-body);overflow-wrap:anywhere}
+  .gtitle .cat{font-style:italic;font-weight:400;color:var(--muted);margin-left:8px;font-size:15px}
+  .gtitle .topic{color:var(--blue-text);font-size:15px;overflow-wrap:anywhere}
+  .gpill{flex:none;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid #1d5a3a;color:var(--live);font-size:12px;white-space:nowrap}
+  .gpill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--live)}
+  .gavs{flex:1;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:12px;padding:6px 0}
+  .gavs .av{--s:56px;border:2px solid var(--surface)}
+  .gavs .av.empty{border:1.5px dashed #34476a}
+  .gfoot{display:grid;justify-items:center}
+  .jbtn{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 28px;border:1px dashed #3c4f70;background:transparent;border-radius:4px;color:var(--blue-text);cursor:pointer;font-size:16px}
+  .jbtn:hover{border-color:var(--accent);background:#102237}
+  .jbtn.watch svg{color:var(--go)}
+  .jbtn.chat svg{color:var(--pink)}
+  .jbtn.blocked{color:#6f7f99;cursor:not-allowed}
+  .jbtn.blocked:hover{border-color:#3c4f70;background:transparent}
+  .empty-lobby{grid-column:1/-1;text-align:center;padding:60px 16px;border:1px dashed var(--line-2);border-radius:12px;color:var(--muted);display:grid;gap:14px;justify-items:center}
+  .empty-lobby h2{font:500 1.3rem var(--font-display);color:var(--fg)}
+  .more-wrap{display:grid;justify-items:center;margin-top:22px}
+
+  /* ---------- Dialogs ---------- */
+  dialog{background:var(--surface);color:var(--fg);border:1px solid var(--line-2);border-radius:14px;padding:0;width:min(94vw,480px);max-height:92dvh;overflow:auto}
+  dialog::backdrop{background:rgba(3,7,18,.72)}
+  .dlg{padding:22px;display:grid;gap:16px}
+  .dlg h2{font:500 1.3rem var(--font-display)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .dlg-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+  .presets{display:flex;flex-wrap:wrap;gap:8px}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .seg label{position:relative;display:grid;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:14px;color:var(--fg)}
+  .seg label small{color:var(--muted);font-size:12px}
+  .seg input{position:absolute;opacity:0;pointer-events:none}
+  .seg label:has(input:checked){border-color:var(--accent);background:#0f2744}
+  .seg label:has(input:focus-visible){outline:2px solid var(--accent-hover)}
+  .swatches{display:flex;flex-wrap:wrap;gap:8px}
+  .swatch{width:34px;height:34px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+  .swatch[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 2px var(--bg) inset}
+  .hint{font-size:13px;color:var(--muted)}
+  .err{font-size:14px;color:#ffb3b3}
+
+  /* ---------- Room ---------- */
   .room{display:flex;flex-direction:column;height:100dvh;min-height:0}
-  .room-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;border-bottom:1px solid var(--line);
-    padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-  .code-chip{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 12px;border-radius:10px;border:1px dashed #3a5760;background:var(--surface);cursor:pointer;font-family:var(--font-mono);font-size:16px;letter-spacing:.2em}
+  .room-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;border-bottom:1px solid var(--line);background:var(--header);padding-block:10px}
+  .room-title{min-width:0;display:grid}
+  .room-title b{font:600 16px/1.2 var(--font-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .room-title span{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .code-chip{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 12px;border-radius:6px;border:1px dashed var(--line-2);background:var(--surface);cursor:pointer;font-family:var(--font-mono);font-size:16px;letter-spacing:.2em}
   .code-chip:hover{border-color:var(--accent)}
-  .status{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
-  .status::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--accent)}
-  .status.ok{color:var(--fg)}
-  .status.ok::before{background:var(--live);box-shadow:0 0 0 4px rgba(74,222,128,.18)}
-  .room-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;
-    padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .count{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+  .room-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding-block:16px}
   .main-col{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;overflow:auto}
-  .stage-wrap{position:relative;background:#000;border:1px solid var(--line);border-radius:14px;overflow:hidden;aspect-ratio:16/9;width:100%;max-height:calc(100dvh - 190px);margin-inline:auto;flex:none}
+  .stage-wrap{position:relative;background:#000;border:1px solid var(--line);border-radius:12px;overflow:hidden;aspect-ratio:16/9;width:100%;max-height:calc(100dvh - 200px);margin-inline:auto;flex:none}
   .stage-wrap:fullscreen{border-radius:0;max-height:none;border:0}
   #stageVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-  .stage-empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:20px;
-    background:radial-gradient(120% 90% at 50% 0%,#14262c 0%,#0b1316 70%)}
-  .stage-empty svg{width:44px;height:44px;color:#3d5a63}
-  .stage-empty h2{font-family:var(--font-display);font-size:clamp(1.1rem,2.4vw,1.5rem);font-weight:500}
-  .stage-empty p{color:var(--muted);max-width:44ch}
-  .badge{position:absolute;left:12px;top:12px;padding:5px 10px;border-radius:999px;background:rgba(8,14,16,.78);border:1px solid var(--line);font-size:13px;display:flex;align-items:center;gap:8px}
-  .badge::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--live)}
-  #pip{position:absolute;right:12px;bottom:12px;width:22%;min-width:110px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;border:2px solid var(--line);background:#000}
+  .stage-empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:20px;background:radial-gradient(120% 90% at 50% 0%,#12233a 0%,#080f1b 70%)}
+  .stage-empty svg{width:44px;height:44px;color:#33507a}
+  .stage-empty h2{font:500 clamp(1.1rem,2.4vw,1.5rem) var(--font-display)}
+  .stage-empty p{color:var(--muted);max-width:46ch}
+  .badge{position:absolute;left:12px;top:12px;padding:5px 10px;border-radius:999px;background:rgba(6,12,22,.8);border:1px solid var(--line);font-size:13px;display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px)}
+  .badge::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--live);flex:none}
   #soundBtn{position:absolute;left:50%;bottom:14px;transform:translateX(-50%)}
   .controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-  .vol{display:inline-flex;align-items:center;gap:8px;color:var(--muted);min-height:42px;padding:0 6px}
+  .vol{display:inline-flex;align-items:center;gap:8px;color:var(--muted);min-height:44px;padding:0 6px}
   .vol input{width:110px;accent-color:var(--accent)}
   .controls .leave{margin-left:auto}
+  .btn .slash{display:none}
+  .btn[data-mic="off"] .slash{display:block}
   .support{font-size:13px;color:#f3d89a}
   .yt-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
   #ytWrap{position:absolute;inset:0;background:#000}
   #ytWrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-
-  .side{display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-  .side h3{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:14px 14px 8px}
-  .people{list-style:none;padding:0 14px 12px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+  .side{display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .side h3{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:14px 14px 8px;display:flex;justify-content:space-between}
+  .people{list-style:none;padding:0 14px 12px;margin:0;display:grid;gap:8px;border-bottom:1px solid var(--line);max-height:34%;overflow:auto;flex:none}
   .person{display:flex;align-items:center;gap:10px;min-width:0}
-  .person .dot{width:9px;height:9px;border-radius:50%;background:var(--live);flex:none}
-  .person.away .dot{background:#3d5a63}
-  .person.away .pname{color:var(--muted)}
+  .person .av{--s:28px}
   .pname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .tags{display:inline-flex;gap:6px;flex:none}
+  .tags{display:inline-flex;gap:6px;flex:none;align-items:center}
   .tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
   .tag.live{border-color:var(--live);color:var(--live)}
-  .tag.ok{border-color:#2f5d46;color:#9de8bb}
+  .tag.host{border-color:#6a5a22;color:#f1d27a}
+  .tag svg.i{width:13px;height:13px}
+  .micon{color:var(--live);display:inline-flex}
+  .micon svg.i{width:16px;height:16px}
   .chat-log{list-style:none;margin:0;padding:12px 14px;overflow:auto;flex:1;min-height:160px;display:flex;flex-direction:column;gap:10px}
   .msg .meta{font-size:12px;color:var(--muted);display:flex;gap:8px}
-  .msg.me .who{color:var(--accent)}
+  .msg.me .who{color:var(--blue-text)}
   .msg p{overflow-wrap:anywhere;white-space:pre-wrap}
   .sys{font-size:12px;color:var(--muted);text-align:center}
   .chat-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px;border-top:1px solid var(--line)}
-  .chat-form .btn{min-width:42px;padding:0 12px}
+  .chat-form .btn{min-width:44px;padding:0 12px}
 
-  #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);max-width:min(92vw,520px);padding:12px 16px;border-radius:12px;background:#1d313a;border:1px solid #3a5760;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;font-size:14px;text-align:center}
+  #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);max-width:min(92vw,520px);padding:12px 16px;border-radius:10px;background:#1b3047;border:1px solid var(--line-2);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:80;font-size:14px;text-align:center}
   #toast.show{opacity:1;transform:translate(-50%,0)}
 
   @media (max-width:900px){
-    .home{grid-template-columns:minmax(0,1fr);min-height:auto}
     .room{height:auto}
     .room-body{grid-template-columns:minmax(0,1fr)}
     .main-col{overflow:visible}
     .stage-wrap{max-height:none}
-    .side{min-height:360px}
+    .side{min-height:420px}
+    .people{max-height:200px}
     .chat-log{max-height:40vh}
+  }
+  @media (max-width:640px){
+    .top{grid-template-columns:1fr auto}
+    .top h1{grid-column:1/-1;order:3}
+    .actions .btn{flex:1 1 auto}
+    .searchbar .go span{display:none}
+    .searchbar .go{padding:0 14px}
   }
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 
-<main class="home" id="home">
-  <section class="pitch">
+<!-- ================= LOBBY ================= -->
+<div id="lobby">
+  <header class="top pad-x">
     <span class="brand">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="5" width="19" height="15" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="11" y="12" width="19" height="15" rx="3.5" fill="var(--accent)"/></svg>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="5" width="19" height="15" rx="3.5" fill="none" stroke="var(--accent)" stroke-width="2.2"/><rect x="11" y="12" width="19" height="15" rx="3.5" fill="var(--accent)"/></svg>
       Watchpair
     </span>
-    <h1>Watch the same screen, <em>together.</em></h1>
-    <p class="lead">Share a tab, a game or a lecture, or watch a YouTube video in sync, with one friend and talk while you both watch. No account, no install.</p>
-    <ol class="steps">
-      <li>Create a room and copy the invite link.</li>
-      <li>Send it to your friend. They open it and press Join.</li>
-      <li>Press Share screen and pick a tab, a window or your whole screen.</li>
-    </ol>
-    <p class="tip">For movies with sound, share a browser tab and tick "Also share tab audio" in the picker. Headphones stop echo.</p>
-  </section>
-
-  <section class="card" aria-label="Start or join a room">
-    <div class="note" id="homeNote" role="status" hidden></div>
-    <div class="note" id="secureNote" hidden>Open this page over https:// to use screen sharing and the microphone.</div>
-    <div class="field">
-      <label for="name">Your name</label>
-      <input class="input" id="name" maxlength="24" autocomplete="nickname" placeholder="What should your friend see?">
+    <h1>Watch Together Community</h1>
+    <div class="right">
+      <button class="user" id="userBtn" type="button" aria-label="Change your name">
+        <span class="av" id="userAv" style="--s:34px"></span>
+        <span class="nm" id="userName">Guest</span>
+        <svg class="i" data-i="caret" style="width:14px;height:14px"></svg>
+      </button>
     </div>
-    <button class="btn primary" id="createBtn" type="button">Create a room</button>
-    <div class="or">or join with a code</div>
-    <form class="join-row" id="joinForm" autocomplete="off">
-      <input class="input code" id="code" maxlength="6" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="ABC123" aria-label="Room code">
-      <button class="btn" id="joinBtn" type="submit">Join</button>
-    </form>
-    <p class="fine">Rooms hold two people. Anyone with the code can join, so share it only with your friend. Phones can join and watch in any browser. To share a phone screen, use the Watchpair Android app. Computers can share from Chrome, Edge or Firefox.</p>
-  </section>
-</main>
-
-<main class="room" id="room" hidden>
-  <header class="room-head">
-    <span class="brand" style="font-size:17px">
-      <svg viewBox="0 0 32 32" aria-hidden="true" style="width:24px;height:24px"><rect x="2" y="5" width="19" height="15" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="11" y="12" width="19" height="15" rx="3.5" fill="var(--accent)"/></svg>
-    </span>
-    <button class="code-chip" id="copyCode" type="button" title="Copy room code"><span id="roomCode">------</span>
-      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
-    </button>
-    <button class="btn" id="copyLink" type="button">Copy invite link</button>
-    <span class="status" id="status" role="status">Waiting for a friend</span>
   </header>
 
-  <div class="room-body">
+  <main class="lobby-wrap pad-x">
+    <div class="banner" id="connBanner" role="status" hidden></div>
+
+    <div class="actions">
+      <button class="btn primary" id="createOpen" type="button" style="min-width:230px"><svg class="i" data-i="plus"></svg>Create a new group</button>
+      <button class="btn outline" id="joinOpen" type="button"><svg class="i" data-i="key"></svg>Join with a code</button>
+    </div>
+
+    <form class="searchbar" id="searchForm" role="search" autocomplete="off">
+      <button class="gear" id="gearBtn" type="button" aria-label="Filters" aria-expanded="false"><svg class="i" data-i="sliders"></svg></button>
+      <input id="searchInput" type="search" placeholder="Search groups by name, topic or category" aria-label="Search groups">
+      <button class="go" type="submit"><svg class="i" data-i="search"></svg><span>Search</span></button>
+      <div class="sizes" role="group" aria-label="Cards per row">
+        <button type="button" data-cols="3" aria-pressed="true">3x</button>
+        <button type="button" data-cols="2" aria-pressed="false">2x</button>
+        <button type="button" data-cols="1" aria-pressed="false">1x</button>
+      </div>
+      <div class="pop" id="gearPop" hidden>
+        <label class="check"><input type="checkbox" id="hideFull"> Hide full groups</label>
+        <p class="hint">Groups that are full cannot be joined until someone leaves.</p>
+      </div>
+    </form>
+
+    <div class="chips" id="chips" role="group" aria-label="Categories"></div>
+    <div class="grid c3" id="grid" aria-live="polite"></div>
+    <div class="more-wrap" id="moreWrap" hidden><button class="btn outline" id="moreBtn" type="button">Show more groups</button></div>
+  </main>
+</div>
+
+<!-- ================= ROOM ================= -->
+<main class="room" id="room" hidden>
+  <header class="room-head pad-x">
+    <span class="brand" style="font-size:0"><svg viewBox="0 0 32 32" aria-hidden="true" style="width:28px;height:28px"><rect x="2" y="5" width="19" height="15" rx="3.5" fill="none" stroke="var(--accent)" stroke-width="2.2"/><rect x="11" y="12" width="19" height="15" rx="3.5" fill="var(--accent)"/></svg>Watchpair</span>
+    <div class="room-title"><b id="roomName">Group</b><span id="roomSub"></span></div>
+    <button class="code-chip" id="copyCode" type="button" title="Copy group code"><span id="roomCode">------</span><svg class="i" data-i="copy"></svg></button>
+    <button class="btn small" id="copyLink" type="button">Copy invite link</button>
+    <span class="count"><svg class="i" data-i="users"></svg><span id="roomCount">1 / 2</span></span>
+  </header>
+
+  <div class="room-body pad-x">
     <div class="main-col">
       <section class="stage-wrap" id="stageWrap" aria-label="Shared screen">
         <video id="stageVideo" playsinline autoplay hidden></video>
         <div id="ytWrap" hidden><div id="ytHost"></div></div>
         <div class="stage-empty" id="stageEmpty">
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.4"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
-          <h2 id="emptyTitle">Waiting for your friend</h2>
+          <svg class="i" data-i="screen" style="stroke-width:1.4"></svg>
+          <h2 id="emptyTitle">Nothing is playing yet</h2>
           <p id="emptyHint"></p>
         </div>
         <div class="badge" id="stageBadge" hidden></div>
-        <video id="pip" playsinline muted autoplay hidden></video>
         <button class="btn primary" id="soundBtn" type="button" hidden>Turn on sound</button>
       </section>
 
       <div class="controls">
-        <button class="btn primary" id="shareBtn" type="button">
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M12 13V8M9.5 10.5 12 8l2.5 2.5"/></svg>
-          <span>Share screen</span>
-        </button>
-        <button class="btn" id="ytBtn" type="button">
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9.5v5l4.5-2.5z"/></svg>
-          <span>YouTube</span>
-        </button>
-        <button class="btn" id="micBtn" type="button" data-mic="off" aria-pressed="false">
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg>
-          <span>Mic off</span>
-        </button>
-        <button class="btn" id="fsBtn" type="button" aria-label="Full screen">
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
-        </button>
-        <label class="vol">
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>
-          <input type="range" id="vol" min="0" max="100" value="100" aria-label="Volume">
-        </label>
-        <button class="btn danger leave" id="leaveBtn" type="button">
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>
-          <span>Leave</span>
-        </button>
+        <button class="btn primary" id="shareBtn" type="button"><svg class="i" data-i="share"></svg><span>Share screen</span></button>
+        <button class="btn" id="ytBtn" type="button"><svg class="i" data-i="yt"></svg><span>YouTube</span></button>
+        <button class="btn" id="micBtn" type="button" data-mic="off" aria-pressed="false"><svg class="i" data-i="mic"></svg><span>Mic off</span></button>
+        <button class="btn danger" id="hostStop" type="button" hidden><span>Stop</span></button>
+        <button class="btn" id="fsBtn" type="button" aria-label="Full screen"><svg class="i" data-i="full"></svg></button>
+        <label class="vol"><svg class="i" data-i="vol"></svg><input type="range" id="vol" min="0" max="100" value="100" aria-label="Volume"></label>
+        <button class="btn danger leave" id="leaveBtn" type="button"><svg class="i" data-i="leave"></svg><span>Leave</span></button>
       </div>
       <form class="yt-form" id="ytForm" hidden autocomplete="off">
         <input class="input" id="ytUrl" inputmode="url" placeholder="Paste a YouTube link" aria-label="YouTube link">
         <button class="btn primary" type="submit">Watch together</button>
       </form>
-      <p class="support" id="supportNote" hidden>This browser can't share a screen. You can still watch, talk and chat. To share, use Chrome, Edge or Firefox on a computer, or the Watchpair Android app on a phone.</p>
+      <p class="support" id="supportNote" hidden></p>
     </div>
 
     <aside class="side" aria-label="People and chat">
-      <h3>In this room</h3>
+      <h3>In this group <span id="peopleCount"></span></h3>
       <ul class="people" id="people"></ul>
       <h3>Chat</h3>
       <ul class="chat-log" id="chatLog" aria-live="polite"></ul>
       <form class="chat-form" id="chatForm" autocomplete="off">
         <input class="input" id="chatInput" maxlength="500" placeholder="Say something" aria-label="Message">
-        <button class="btn" type="submit" aria-label="Send">
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7-8-1z"/></svg>
-        </button>
+        <button class="btn" type="submit" aria-label="Send"><svg class="i" data-i="send"></svg></button>
       </form>
     </aside>
   </div>
 </main>
 
-<div id="toast" role="status" aria-live="polite"></div>
-<audio id="remoteVoice" autoplay playsinline></audio>
+<!-- ================= DIALOGS ================= -->
+<dialog id="nameDlg" aria-labelledby="nameTitle">
+  <form class="dlg" id="nameForm" autocomplete="off">
+    <h2 id="nameTitle">Pick a name</h2>
+    <p class="hint">Other people in your groups will see this. No account needed.</p>
+    <div class="field"><label for="nameInput">Your name</label><input class="input" id="nameInput" maxlength="24" placeholder="For example Aman" autocomplete="nickname"></div>
+    <div class="field"><span class="lab">Colour</span><div class="swatches" id="swatches"></div></div>
+    <div class="dlg-actions"><button class="btn" type="button" id="nameCancel">Cancel</button><button class="btn primary" type="submit">Save</button></div>
+  </form>
+</dialog>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<dialog id="joinDlg" aria-labelledby="joinTitle">
+  <form class="dlg" id="joinForm" autocomplete="off">
+    <h2 id="joinTitle">Join with a code</h2>
+    <p class="hint">Use this for private groups. Ask the person who made the group for the 6-character code.</p>
+    <input class="input code" id="codeInput" maxlength="6" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="ABC123" aria-label="Group code">
+    <p class="err" id="joinErr" hidden></p>
+    <div class="dlg-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Join</button></div>
+  </form>
+</dialog>
+
+<dialog id="createDlg" aria-labelledby="createTitle">
+  <form class="dlg" id="createForm" autocomplete="off">
+    <h2 id="createTitle">Create a new group</h2>
+    <div class="field"><label for="gName">Group name</label><input class="input" id="gName" maxlength="40" required placeholder="For example Sunday movie night"></div>
+    <div class="field"><label for="gTopic">What will you do? (optional)</label><input class="input" id="gTopic" maxlength="60" placeholder="For example Watching a cricket match"></div>
+    <div class="row2">
+      <div class="field"><label for="gCat">Category</label><select class="input" id="gCat"></select></div>
+      <div class="field"><label for="gCap">Max people (2 to 50)</label><input class="input" id="gCap" type="number" min="2" max="50" value="8" inputmode="numeric"></div>
+    </div>
+    <div class="presets" id="capPresets" aria-label="Quick sizes"></div>
+    <p class="hint" id="capHint"></p>
+    <div class="field"><span class="lab">Who can find it</span>
+      <div class="seg">
+        <label><input type="radio" name="gVis" value="public" checked><span>Public</span><small>Shows in the lobby</small></label>
+        <label><input type="radio" name="gVis" value="private"><span>Private</span><small>Only people with the code or link</small></label>
+      </div>
+    </div>
+    <p class="err" id="createErr" hidden></p>
+    <div class="dlg-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit" id="createGo">Create group</button></div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="voices" hidden></div>
+
 <script>
 (() => {
   'use strict';
 
   /* ---------- Settings you may want to change ---------- */
-  // Free public STUN servers find a direct path between two browsers.
-  // Some mobile and office networks block direct paths. If friends cannot connect,
-  // add a TURN server below (free tiers exist at metered.ca and cloudflare.com).
-  const ICE_SERVERS = [
+  // Free public STUN servers find a direct path between browsers. Some mobile and office networks
+  // block direct paths. To fix that, set the ICE_SERVERS environment variable on your server (see
+  // server.js) with a TURN server. Free tiers exist at metered.ca and cloudflare.com.
+  let ICE = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:global.stun.twilio.com:3478' }
-    // { urls: 'turn:YOUR_TURN_HOST:443?transport=tcp', username: 'USER', credential: 'PASS' },
   ];
-  // Uses the free PeerJS cloud server for the first handshake. To run your own,
-  // add host, port, path and secure here (see peerjs.com).
-  const PEER_OPTIONS = { debug: 1, config: { iceServers: ICE_SERVERS } };
-  const MAX_VIDEO_BITRATE = 4000000; // 4 Mbps for the shared screen
+  const MAX_VIDEO_BITRATE = 4000000;   // cap for one viewer
+  const UPLOAD_BUDGET = 8000000;       // total upload for a screen share, split between viewers
+  const PAGE_SIZE = 60;                // lobby cards shown before "Show more"
 
   /* ---------- Helpers ---------- */
   const $ = (s) => document.querySelector(s);
-  const store = {
-    get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } }
-  };
-  const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-  const genCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => ALPHABET[b % ALPHABET.length]).join('');
-  const idFor = (c) => 'watchpair-' + c;
+  const mkStore = (area) => ({
+    get(k) { try { return window[area].getItem(k) || ''; } catch { return ''; } },
+    set(k, v) { try { window[area].setItem(k, v); } catch { /* ignore */ } }
+  });
+  const store = mkStore('localStorage');
+  const session = mkStore('sessionStorage');
   const cleanCode = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-  const safeClose = (x) => { try { x && x.close(); } catch { /* ignore */ } };
-  const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const clock = (t) => new Date(t || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const PALETTE = ['#f97316', '#eab308', '#22a559', '#0d9488', '#2f7bff', '#7c5cf0', '#d946a8', '#e5484d'];
+
+  const ICONS = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    sliders: '<path d="M4 6h9M19 6h1M4 12h3M13 12h7M4 18h11M21 18h-1"/><circle cx="16" cy="6" r="2.2"/><circle cx="10" cy="12" r="2.2"/><circle cx="18" cy="18" r="2.2"/>',
+    caret: '<path d="M5 9l7 7 7-7" style="fill:currentColor;stroke:none"/>',
+    play: '<path d="M8 5v14l11-7z"/>',
+    chat: '<path d="M4 5h16v11H10l-6 4z"/>',
+    ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    screen: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    share: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M12 13V8M9.5 10.5 12 8l2.5 2.5"/>',
+    yt: '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9.5v5l4.5-2.5z"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+    full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    vol: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>',
+    leave: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>',
+    send: '<path d="M4 12 20 4l-4 16-4-7-8-1z"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/>',
+    crown: '<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'
+  };
+  function icon(name) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('class', 'i');
+    s.innerHTML = ICONS[name] || '';
+    return s;
+  }
+  document.querySelectorAll('svg[data-i]').forEach((s) => { s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = ICONS[s.dataset.i] || ''; });
+
+  // Small element builder. Text is always set with textContent, so names can never inject HTML.
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    if (props) {
+      for (const k of Object.keys(props)) {
+        const v = props[k];
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = v;
+        else if (k === 'style') el.style.cssText = v;
+        else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+        else if (v !== false && v != null) el.setAttribute(k, v === true ? '' : v);
+      }
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) el.append(c);
+    return el;
+  }
+  function avatar(m, size) {
+    const a = h('span', { class: 'av', title: m.name, style: 'background:' + (/^#[0-9a-f]{6}$/i.test(m.color) ? m.color : '#2f7bff') + (size ? ';--s:' + size + 'px' : '') });
+    a.textContent = (Array.from(String(m.name || '?'))[0] || '?');
+    return a;
+  }
 
   function toast(text, ms = 3500) {
     const t = $('#toast');
@@ -285,16 +443,6 @@
     t.classList.add('show');
     clearTimeout(toast.id);
     toast.id = setTimeout(() => t.classList.remove('show'), ms);
-  }
-  function homeNote(text) {
-    const n = $('#homeNote');
-    n.textContent = text || '';
-    n.hidden = !text;
-  }
-  function busy(on) {
-    $('#createBtn').disabled = on;
-    $('#joinBtn').disabled = on;
-    $('#createBtn').textContent = on ? 'Connecting…' : 'Create a room';
   }
   async function copyText(text, okMsg) {
     try {
@@ -313,96 +461,519 @@
       toast(ok ? okMsg : 'Copy this: ' + text, ok ? 3500 : 9000);
     }
   }
+  function tryPlay(el) {
+    const p = el.play();
+    if (p && p.catch) p.catch(() => { if (room) $('#soundBtn').hidden = false; });
+  }
 
   /* ---------- State ---------- */
-  let peer = null, conn = null, role = '', code = '';
-  let myName = '', remoteName = '';
-  let inRoom = false, connected = false, leaving = false;
-  let screenStream = null, screenCall = null;
-  let micStream = null, voiceCall = null;
-  let remoteScreenStream = null, remoteScreenCall = null, remoteVoiceCall = null;
-  let remoteMic = false, remoteSharing = false;
-  let wake = null, audioHintShown = false;
-  // YouTube watch-together state
-  let yt = null, ytActive = false, ytId = '', ytStart = 0, ytIgnoreUntil = 0, ytFirstPlayUntil = 0;
-  let ytLastT = 0, ytLastWall = 0, ytLastPlaying = false, ytPoll = null, ytApiPromise = null, ytPlayerPromise = null;
+  let sid = session.get('watchpair-sid');
+  if (!/^[0-9a-f]{32}$/.test(sid)) {
+    sid = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+    session.set('watchpair-sid', sid);
+  }
+  let myUid = '';
+  let myName = store.get('watchpair-name').slice(0, 24);
+  let myColor = store.get('watchpair-color');
+  if (!/^#[0-9a-f]{6}$/i.test(myColor)) { myColor = PALETTE[Math.floor(Math.random() * PALETTE.length)]; store.set('watchpair-color', myColor); }
+
+  let es = null, online = false;
+  let cats = ['Movies & shows', 'YouTube', 'Music', 'Gaming', 'Study', 'Sports', 'Just chatting', 'Other'];
+  let maxMedia = 8, maxCap = 50;
+  let lobbyRooms = [];
+  let room = null;             // the group you are in
+  let pendingJoin = '';        // code from an invite link
+  let joining = false;
+  let wake = null;
+  const filter = { cat: 'All', text: '', hideFull: store.get('watchpair-hidefull') === '1', cols: store.get('watchpair-cols') || '3', shown: PAGE_SIZE };
+
+  // Media you send
+  const micOut = new MediaStream();     // never carries tracks itself. Its id tells other people which stream is your voice.
+  const screenOut = new MediaStream();  // same for your shared screen
+  let micTrack = null, micSrc = null;
+  let shareStream = null, shareActive = false, screenV = null, screenA = null;
+  let audioHintShown = false;
+  const peers = new Map();              // uid -> connection to that person (groups of up to 8 only)
+  let curVol = 1;
 
   const native = typeof window.AndroidBridge !== 'undefined'; // true inside the Watchpair Android app
   const canShare = native || !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
   const canMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const isHost = () => !!room && room.host === myUid;
 
-  /* ---------- Rendering ---------- */
-  function renderStatus() {
-    const s = $('#status');
-    if (connected) { s.className = 'status ok'; s.textContent = 'Connected with ' + remoteName; }
-    else { s.className = 'status'; s.textContent = 'Waiting for a friend'; }
+  /* ---------- Server connection ---------- */
+  async function api(type, body) {
+    try {
+      const r = await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ...(body || {}), type, sid }) });
+      if (r.status === 401) return { ok: false, error: 'session' };
+      return await r.json();
+    } catch { return { ok: false, error: 'network' }; }
+  }
+
+  function connect() {
+    const url = '/events?sid=' + sid + '&name=' + encodeURIComponent(myName || 'Guest') + '&color=' + encodeURIComponent(myColor);
+    es = new EventSource(url);
+    es.onopen = () => { online = true; renderBanner(); };
+    es.onerror = () => { online = false; renderBanner(); };
+    es.onmessage = (e) => {
+      let m;
+      try { m = JSON.parse(e.data); } catch { return; }
+      try { onEvent(m); } catch (err) { console.error(err); }
+    };
+  }
+
+  function renderBanner() {
+    const b = $('#connBanner');
+    if (online && myUid) { b.hidden = true; return; }
+    b.hidden = false;
+    b.textContent = myUid
+      ? 'Connection lost. Trying to reconnect…'
+      : 'Connecting to the server… After a quiet period the first visit can take up to a minute.';
+  }
+
+  function onEvent(m) {
+    switch (m.type) {
+      case 'welcome': {
+        if (myUid && myUid !== m.uid && room) teardownRoom('The connection was reset. Please join your group again.');
+        myUid = m.uid;
+        if (Array.isArray(m.ice) && m.ice.length) ICE = m.ice;
+        if (Array.isArray(m.cats)) cats = m.cats;
+        maxMedia = m.maxMedia || maxMedia;
+        maxCap = m.maxCap || maxCap;
+        lobbyRooms = m.rooms || [];
+        if (m.room) { if (!room) enterRoom(m.room); else syncRoom(m.room); }
+        else if (room) teardownRoom('You were disconnected from the group.');
+        if (room) pendingJoin = '';
+        renderBanner();
+        renderLobby();
+        joinPending();
+        break;
+      }
+      case 'lobby':
+        lobbyRooms = m.rooms || [];
+        if (!room) renderLobby();
+        break;
+      case 'joined':
+        if (!room) break;
+        room.members.set(m.member.uid, m.member);
+        if (room.media) makePeer(m.member.uid);
+        if (room.members.size <= 12) addSystem(m.member.name + ' joined.');
+        tuneAll();
+        renderRoom();
+        break;
+      case 'left': {
+        if (!room) break;
+        const who = room.members.get(m.uid);
+        room.members.delete(m.uid);
+        room.host = m.host || room.host;
+        closePeer(m.uid);
+        if (who && room.members.size <= 12) addSystem(who.name + ' left.');
+        if (room.stage && room.stage.uid === m.uid) applyStage(null);
+        tuneAll();
+        renderRoom();
+        break;
+      }
+      case 'member':
+        if (room && room.members.has(m.member.uid)) { room.members.set(m.member.uid, m.member); renderPeople(); renderStage(); }
+        break;
+      case 'chat':
+        if (room) addChat(m.name, m.text, false, m.ts);
+        break;
+      case 'signal':
+        onSignal(m.from, m.data || {});
+        break;
+      case 'stage':
+        if (room) applyStage(m.stage);
+        break;
+      case 'yt':
+        if (room && ytActive && yt) ytRemote(m);
+        break;
+    }
+  }
+
+  /* ---------- Lobby ---------- */
+  function matches(r, q) {
+    return !q || (r.name + ' ' + r.topic + ' ' + r.category).toLowerCase().includes(q);
+  }
+
+  function renderChips(base) {
+    const box = $('#chips');
+    const counts = {};
+    base.forEach((r) => { counts[r.category] = (counts[r.category] || 0) + 1; });
+    const list = [['All', base.length]];
+    cats.forEach((c) => { if (counts[c] || filter.cat === c) list.push([c, counts[c] || 0]); });
+    box.textContent = '';
+    list.forEach(([name, n]) => {
+      box.append(h('button', {
+        class: 'chip', type: 'button', 'aria-pressed': filter.cat === name ? 'true' : 'false',
+        text: name + ' (' + n + ')',
+        onclick: () => { filter.cat = name; filter.shown = PAGE_SIZE; renderLobby(); }
+      }));
+    });
+  }
+
+  const cardCache = new Map(); // room id -> { sig, el }
+
+  function cardFor(r) {
+    const full = r.count >= r.capacity;
+    const slots = r.capacity <= 8 ? r.capacity : 7;
+    const avs = h('div', { class: 'gavs' });
+    for (let i = 0; i < slots; i++) avs.append(i < r.members.length ? avatar(r.members[i]) : h('span', { class: 'av empty' }));
+    if (r.capacity > 8) avs.append(h('span', { class: 'av more', text: r.count + ' / ' + r.capacity }));
+    const live = r.stage === 'screen' ? 'Sharing screen' : r.stage === 'yt' ? 'YouTube' : '';
+    const btn = full
+      ? h('button', { class: 'jbtn blocked', type: 'button', disabled: true }, icon('ban'), 'This group is full.')
+      : h('button', { class: 'jbtn ' + (r.media ? 'watch' : 'chat'), type: 'button', onclick: () => joinGroup(r.id) }, icon(r.media ? 'play' : 'chat'), r.media ? 'Join and watch now!' : 'Join and chat now!');
+    return h('article', { class: 'gcard' },
+      h('div', { class: 'ghead' },
+        logo(),
+        h('div', { class: 'gtitle' },
+          h('h3', null, r.name, h('span', { class: 'cat', text: r.category })),
+          r.topic ? h('div', { class: 'topic', text: r.topic }) : null),
+        live ? h('span', { class: 'gpill', text: live }) : null),
+      avs,
+      h('div', { class: 'gfoot' }, btn));
+  }
+
+  function logo() {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 32 32');
+    s.setAttribute('class', 'glogo');
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<rect x="2" y="5" width="19" height="15" rx="3.5" fill="none" stroke="#1e90ff" stroke-width="2.2"/><rect x="11" y="12" width="19" height="15" rx="3.5" fill="#1e90ff"/>';
+    return s;
+  }
+
+  function renderLobby() {
+    const q = filter.text.trim().toLowerCase();
+    const base = lobbyRooms.filter((r) => (!filter.hideFull || r.count < r.capacity) && matches(r, q));
+    renderChips(base);
+    const list = base.filter((r) => filter.cat === 'All' || r.category === filter.cat);
+    const grid = $('#grid');
+    grid.className = 'grid c' + filter.cols;
+
+    const visible = list.slice(0, filter.shown);
+    const els = [];
+    const live = new Set();
+    visible.forEach((r) => {
+      live.add(r.id);
+      const sig = [r.id, r.name, r.topic, r.category, r.capacity, r.count, r.stage, r.members.map((m) => m.uid + m.name + m.color).join(',')].join('|');
+      let c = cardCache.get(r.id);
+      if (!c || c.sig !== sig) { const el = cardFor(r); c = { sig, el }; cardCache.set(r.id, c); }
+      els.push(c.el);
+    });
+    for (const id of [...cardCache.keys()]) if (!live.has(id)) cardCache.delete(id);
+
+    if (!els.length) {
+      const none = lobbyRooms.length === 0;
+      els.push(h('div', { class: 'empty-lobby' },
+        h('h2', { text: none ? 'No groups yet' : 'No groups match' }),
+        h('p', { text: none ? 'Start the first one. Pick how many people can join and invite your friends.' : 'Try another word, another category, or turn off "Hide full groups".' }),
+        none ? h('button', { class: 'btn primary', type: 'button', onclick: openCreate }, icon('plus'), 'Create a new group') : null));
+    }
+    const cur = [...grid.children];
+    if (cur.length !== els.length || cur.some((c, i) => c !== els[i])) grid.replaceChildren(...els);
+
+    $('#moreWrap').hidden = list.length <= filter.shown;
+  }
+
+  function renderUser() {
+    const a = $('#userAv');
+    a.style.background = myColor;
+    a.textContent = Array.from(myName || 'G')[0];
+    $('#userName').textContent = myName || 'Guest';
+  }
+
+  /* ---------- Dialogs ---------- */
+  const nameDlg = $('#nameDlg'), joinDlg = $('#joinDlg'), createDlg = $('#createDlg');
+  let pickColor = myColor;
+
+  function openNameDlg() {
+    pickColor = myColor;
+    $('#nameInput').value = myName;
+    $('#nameCancel').hidden = !myName;
+    renderSwatches();
+    if (!nameDlg.open) nameDlg.showModal();
+    setTimeout(() => $('#nameInput').focus(), 30);
+  }
+  function renderSwatches() {
+    const box = $('#swatches');
+    box.textContent = '';
+    PALETTE.forEach((c) => box.append(h('button', {
+      class: 'swatch', type: 'button', style: 'background:' + c, 'aria-label': 'Colour ' + c, 'aria-pressed': c === pickColor ? 'true' : 'false',
+      onclick: () => { pickColor = c; renderSwatches(); }
+    })));
+  }
+  nameDlg.addEventListener('cancel', (e) => { if (!myName) e.preventDefault(); });
+  $('#nameCancel').addEventListener('click', () => nameDlg.close());
+  $('#nameForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const n = $('#nameInput').value.trim().slice(0, 24);
+    if (!n) { $('#nameInput').focus(); return; }
+    myName = n; myColor = pickColor;
+    store.set('watchpair-name', n); store.set('watchpair-color', myColor);
+    nameDlg.close();
+    renderUser();
+    if (myUid) api('profile', { name: myName, color: myColor });
+    joinPending();
+  });
+  $('#userBtn').addEventListener('click', openNameDlg);
+
+  document.querySelectorAll('dialog [data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+
+  function needName() {
+    if (myName) return false;
+    openNameDlg();
+    return true;
+  }
+
+  // Join with a code
+  $('#joinOpen').addEventListener('click', () => {
+    if (needName()) return;
+    $('#codeInput').value = '';
+    $('#joinErr').hidden = true;
+    joinDlg.showModal();
+    setTimeout(() => $('#codeInput').focus(), 30);
+  });
+  $('#codeInput').addEventListener('input', (e) => { e.target.value = cleanCode(e.target.value); });
+  $('#joinForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const c = cleanCode($('#codeInput').value);
+    const err = $('#joinErr');
+    if (c.length !== 6) { err.textContent = 'Enter the 6-character code.'; err.hidden = false; return; }
+    const ok = await joinGroup(c, (msg) => { err.textContent = msg; err.hidden = false; });
+    if (ok) joinDlg.close();
+  });
+
+  // Create a group
+  const PRESETS = [2, 4, 8, 20, 50];
+  function capHint() {
+    const n = Math.max(2, Math.min(maxCap, parseInt($('#gCap').value, 10) || 2));
+    $('#capHint').textContent = n <= maxMedia
+      ? 'Up to ' + maxMedia + ' people get voice, screen sharing, YouTube and chat.'
+      : 'Groups bigger than ' + maxMedia + ' people get YouTube watching and chat. Voice and screen sharing are for smaller groups.';
+  }
+  function openCreate() {
+    if (needName()) return;
+    const sel = $('#gCat');
+    if (!sel.options.length) cats.forEach((c) => sel.append(h('option', { value: c, text: c })));
+    const box = $('#capPresets');
+    if (!box.children.length) PRESETS.forEach((n) => box.append(h('button', { class: 'chip', type: 'button', text: String(n), onclick: () => { $('#gCap').value = n; capHint(); } })));
+    $('#createForm').reset(); // every new group starts from the defaults: public, 8 people
+    $('#createErr').hidden = true;
+    capHint();
+    createDlg.showModal();
+    setTimeout(() => $('#gName').focus(), 30);
+  }
+  $('#createOpen').addEventListener('click', openCreate);
+  $('#gCap').addEventListener('input', capHint);
+  $('#createForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!myUid) { toast('Still connecting to the server. Try again in a moment.'); return; }
+    const err = $('#createErr');
+    err.hidden = true;
+    const go = $('#createGo');
+    go.disabled = true;
+    const res = await api('create', {
+      name: $('#gName').value, topic: $('#gTopic').value, category: $('#gCat').value,
+      capacity: $('#gCap').value, visibility: (document.querySelector('input[name="gVis"]:checked') || {}).value
+    });
+    go.disabled = false;
+    if (!res.ok) { err.textContent = errText(res.error); err.hidden = false; return; }
+    createDlg.close();
+    $('#gName').value = ''; $('#gTopic').value = '';
+    enterRoom(res.room);
+  });
+
+  function errText(code) {
+    switch (code) {
+      case 'notfound': return "That group doesn't exist (any more). Check the code.";
+      case 'full': return 'That group is full.';
+      case 'busy': return 'The server is full right now. Try again soon.';
+      case 'limit': return 'Too many groups are open from your network. Close one or try again later.';
+      case 'name': return 'Give the group a name.';
+      case 'session': case 'network': return "Can't reach the server. Check your internet and reload the page.";
+      default: return 'Something went wrong. Try again.';
+    }
+  }
+
+  // Lobby controls
+  $('#searchForm').addEventListener('submit', (e) => { e.preventDefault(); $('#gearPop').hidden = true; });
+  $('#searchInput').addEventListener('input', (e) => { filter.text = e.target.value; filter.shown = PAGE_SIZE; renderLobby(); });
+  $('#gearBtn').addEventListener('click', () => {
+    const p = $('#gearPop');
+    p.hidden = !p.hidden;
+    $('#gearBtn').setAttribute('aria-expanded', String(!p.hidden));
+  });
+  document.addEventListener('click', (e) => {
+    const p = $('#gearPop');
+    if (!p.hidden && !e.target.closest('#gearPop') && !e.target.closest('#gearBtn')) { p.hidden = true; $('#gearBtn').setAttribute('aria-expanded', 'false'); }
+  });
+  $('#hideFull').checked = filter.hideFull;
+  $('#hideFull').addEventListener('change', (e) => { filter.hideFull = e.target.checked; store.set('watchpair-hidefull', filter.hideFull ? '1' : '0'); renderLobby(); });
+  function syncSizes() { document.querySelectorAll('.sizes button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cols === filter.cols))); }
+  document.querySelectorAll('.sizes button').forEach((b) => b.addEventListener('click', () => { filter.cols = b.dataset.cols; store.set('watchpair-cols', filter.cols); syncSizes(); renderLobby(); }));
+  $('#moreBtn').addEventListener('click', () => { filter.shown += PAGE_SIZE; renderLobby(); });
+
+  /* ---------- Joining and leaving ---------- */
+  async function joinGroup(code, onError) {
+    if (room || joining) return false;
+    if (needName()) { pendingJoin = code; return false; }
+    if (!myUid) { toast('Still connecting to the server. Try again in a moment.'); return false; }
+    joining = true;
+    const res = await api('join', { room: code });
+    joining = false;
+    if (!res.ok) {
+      const msg = errText(res.error);
+      if (onError) onError(msg); else toast(msg, 5000);
+      clearHash();
+      return false;
+    }
+    enterRoom(res.room);
+    return true;
+  }
+  function joinPending() {
+    if (pendingJoin && !room && myName && myUid) { const c = pendingJoin; pendingJoin = ''; joinGroup(c); }
+  }
+  function readInvite() {
+    const c = cleanCode(location.hash.replace('#', ''));
+    if (c.length === 6 && !room) { pendingJoin = c; joinPending(); }
+  }
+  function setHash(c) { try { history.replaceState(null, '', location.pathname + location.search + (c ? '#' + c : '')); } catch { /* ignore */ } }
+  function clearHash() { setHash(''); }
+
+  function normalize(state) {
+    return { ...state, members: new Map((state.members || []).map((m) => [m.uid, m])) };
+  }
+
+  function enterRoom(state) {
+    room = normalize(state);
+    pendingJoin = '';
+    $('#lobby').hidden = true;
+    $('#room').hidden = false;
+    $('#roomCode').textContent = room.id;
+    $('#chatLog').textContent = '';
+    (room.chat || []).forEach((c) => addChat(c.name, c.text, c.uid === myUid, c.ts));
+    addSystem(room.host === myUid ? 'Group created. Share the code or invite link.' : 'You joined the group.');
+    if (room.media) room.members.forEach((m) => { if (m.uid !== myUid) makePeer(m.uid); });
+    setHash(room.id);
+    applyStage(room.stage, true);
+    renderRoom();
+    keepAwake();
+    window.scrollTo(0, 0);
+  }
+
+  // Used after a reconnect: bring the local view in line with what the server says.
+  function syncRoom(state) {
+    const fresh = normalize(state);
+    room.members = fresh.members;
+    room.host = fresh.host;
+    for (const uid of [...peers.keys()]) if (!room.members.has(uid)) closePeer(uid);
+    if (room.media) room.members.forEach((m) => { if (m.uid !== myUid) makePeer(m.uid); });
+    applyStage(fresh.stage);
+    renderRoom();
+  }
+
+  function teardownRoom(msg) {
+    if (!room) return;
+    ytCloseLocal();
+    stopShare(false);
+    stopMic(false);
+    for (const uid of [...peers.keys()]) closePeer(uid);
+    room = null;
+    const v = $('#stageVideo');
+    v.srcObject = null;
+    $('#soundBtn').hidden = true;
+    $('#ytForm').hidden = true;
+    $('#room').hidden = true;
+    $('#lobby').hidden = false;
+    clearHash();
+    try { if (wake) wake.release().catch(() => {}); } catch { /* ignore */ }
+    wake = null;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (msg) toast(msg, 5000);
+    renderLobby();
+  }
+
+  async function leaveGroup() {
+    teardownRoom('');
+    const res = await api('leave');
+    if (res.rooms) { lobbyRooms = res.rooms; renderLobby(); }
+  }
+
+  async function keepAwake() {
+    try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch { /* ignore */ }
+  }
+
+  /* ---------- Room rendering ---------- */
+  function renderRoom() { if (!room) return; renderHead(); renderPeople(); renderStage(); renderControls(); }
+
+  function renderHead() {
+    $('#roomName').textContent = room.name;
+    $('#roomSub').textContent = [room.category, room.topic].filter(Boolean).join(' · ') + (room.visibility === 'private' ? ' · Private' : '');
+    $('#roomCount').textContent = room.members.size + ' / ' + room.capacity;
   }
 
   function renderPeople() {
     const list = $('#people');
     list.textContent = '';
-    const row = (name, here, mic, sharing) => {
-      const li = document.createElement('li');
-      li.className = 'person' + (here ? '' : ' away');
-      const dot = document.createElement('span'); dot.className = 'dot';
-      const nm = document.createElement('span'); nm.className = 'pname'; nm.textContent = name;
-      const tags = document.createElement('span'); tags.className = 'tags';
-      const tag = (txt, cls) => { const t = document.createElement('span'); t.className = 'tag ' + cls; t.textContent = txt; return t; };
-      if (here) {
-        if (sharing) tags.append(tag('Sharing', 'live'));
-        tags.append(tag(mic ? 'Mic on' : 'Mic off', mic ? 'ok' : ''));
-      }
-      li.append(dot, nm, tags);
-      return li;
-    };
-    list.append(
-      row(myName + ' (you)', true, !!micStream, !!screenStream),
-      row(connected ? remoteName : 'Waiting…', connected, remoteMic, !!remoteScreenStream || remoteSharing)
-    );
+    $('#peopleCount').textContent = room.members.size + ' / ' + room.capacity;
+    const st = room.stage;
+    const arr = [...room.members.values()].sort((a, b) => (b.uid === room.host) - (a.uid === room.host) || (b.uid === myUid) - (a.uid === myUid) || a.name.localeCompare(b.name));
+    arr.forEach((m) => {
+      const tags = h('span', { class: 'tags' });
+      if (m.uid === room.host) tags.append(h('span', { class: 'tag host', title: 'Host' }, icon('crown')));
+      if (st && st.uid === m.uid) tags.append(h('span', { class: 'tag live', text: st.type === 'yt' ? 'YouTube' : 'Sharing' }));
+      const micOn = m.uid === myUid ? !!micTrack : !!m.mic;
+      if (room.media && micOn) tags.append(h('span', { class: 'micon', title: 'Mic on' }, icon('mic')));
+      list.append(h('li', { class: 'person' }, avatar(m), h('span', { class: 'pname', text: m.name + (m.uid === myUid ? ' (you)' : '') }), tags));
+    });
   }
 
-  function tryPlay(el) {
-    const p = el.play();
-    if (p && p.catch) p.catch(() => { $('#soundBtn').hidden = false; });
+  function stageMode() {
+    const st = room && room.stage;
+    if (!st) return 'empty';
+    if (st.type === 'yt') return 'yt';
+    return st.uid === myUid ? 'local' : 'remote';
   }
 
   function renderStage() {
-    const v = $('#stageVideo'), pip = $('#pip');
-    const mode = remoteScreenStream ? 'remote' : (screenStream ? 'local' : (ytActive ? 'yt' : 'empty'));
-    // In the Android app the phone would show itself in a loop, so there is no local preview.
-    const hideLocal = mode === 'local' && native;
-    const src = mode === 'remote' ? remoteScreenStream : (mode === 'local' && !hideLocal) ? screenStream : null;
+    if (!room) return;
+    const v = $('#stageVideo');
+    const mode = stageMode();
+    const st = room.stage;
+    const peer = mode === 'remote' ? peers.get(st.uid) : null;
+    const remote = peer ? peer.screenStream : null;
+    const hideLocal = mode === 'local' && native; // the phone would otherwise show itself in a loop
+    const src = mode === 'remote' ? remote : (mode === 'local' && !hideLocal && shareStream) ? shareStream : null;
     if (v.srcObject !== src) { v.srcObject = src; if (src) tryPlay(v); }
     v.muted = mode !== 'remote';
     v.hidden = !src;
-    $('#stageEmpty').hidden = !!src || mode === 'yt';
-    $('#ytWrap').hidden = mode !== 'yt';
-
-    const showPip = mode === 'remote' && !!screenStream && !native;
-    pip.hidden = !showPip;
-    if (showPip && pip.srcObject !== screenStream) { pip.srcObject = screenStream; pip.play().catch(() => {}); }
-    if (!showPip && pip.srcObject) pip.srcObject = null;
+    const ytShown = mode === 'yt' && ytActive;
+    $('#ytWrap').hidden = !ytShown;
+    $('#stageEmpty').hidden = !!src || ytShown;
 
     const badge = $('#stageBadge');
-    badge.hidden = mode === 'empty' || mode === 'yt';
-    badge.textContent = mode === 'remote' ? remoteName + "'s screen" : mode === 'local' ? 'You are sharing' + (connected ? '. ' + remoteName + ' can see this.' : '') : '';
+    badge.hidden = !src;
+    if (mode === 'remote') badge.textContent = st.name + "'s screen";
+    else if (mode === 'local') badge.textContent = 'You are sharing' + (room.members.size > 1 ? '. ' + (room.members.size - 1) + ' watching.' : '');
 
-    if (mode === 'empty' || hideLocal) {
+    if (!src && !ytShown) {
       let title, hint;
       if (hideLocal) {
         title = 'You are sharing your phone screen';
         hint = 'Open the video or app you want to show. Come back here to chat or press Stop sharing.';
-      } else if (!connected) {
-        title = 'Waiting for your friend';
-        hint = role === 'host'
-          ? 'Send them the code ' + code + ' or the invite link. You can start sharing before they arrive.'
-          : 'Connecting…';
-      } else if (remoteSharing) {
-        title = remoteName + ' is starting to share…';
+      } else if (mode === 'remote') {
+        title = st.name + ' is starting to share…';
         hint = 'This can take a few seconds.';
+      } else if (mode === 'yt') {
+        title = 'A video is playing';
+        hint = 'It could not load for you. Check your connection, or ask ' + (st.name || 'the host') + ' to pick another video.';
       } else {
-        title = 'Nobody is sharing yet';
-        hint = 'Press Share screen to show a tab, window or your whole screen to ' + remoteName + ', or press YouTube to watch a video together.';
+        title = 'Nothing is playing yet';
+        hint = room.media
+          ? 'Press Share screen to show a tab or window, or press YouTube to watch a video together.'
+          : 'Press YouTube to watch a video together with everyone. Use the chat to talk.';
       }
       $('#emptyTitle').textContent = title;
       $('#emptyHint').textContent = hint;
@@ -410,200 +981,186 @@
   }
 
   function renderControls() {
+    const st = room.stage;
+    const mine = !!st && st.uid === myUid;
     const share = $('#shareBtn');
-    share.className = 'btn ' + (screenStream ? 'danger' : 'primary');
-    share.querySelector('span').textContent = screenStream ? 'Stop sharing' : (native ? 'Share phone screen' : 'Share screen');
+    share.hidden = !room.media;
+    share.className = 'btn ' + (shareActive ? 'danger' : 'primary');
+    share.querySelector('span').textContent = shareActive ? 'Stop sharing' : (native ? 'Share phone screen' : 'Share screen');
     share.disabled = !canShare;
-    $('#supportNote').hidden = canShare;
 
     const yb = $('#ytBtn');
-    yb.className = 'btn' + (ytActive ? ' danger' : '');
-    yb.querySelector('span').textContent = ytActive ? 'Stop YouTube' : 'YouTube';
+    const ytMine = mine && st.type === 'yt';
+    yb.className = 'btn' + (ytMine ? ' danger' : '');
+    yb.querySelector('span').textContent = ytMine ? 'Stop YouTube' : 'YouTube';
 
     const mic = $('#micBtn');
-    mic.dataset.mic = micStream ? 'on' : 'off';
-    mic.setAttribute('aria-pressed', micStream ? 'true' : 'false');
-    mic.classList.toggle('on', !!micStream);
-    mic.querySelector('span').textContent = micStream ? 'Mic on' : 'Mic off';
+    mic.hidden = !room.media;
+    mic.dataset.mic = micTrack ? 'on' : 'off';
+    mic.setAttribute('aria-pressed', micTrack ? 'true' : 'false');
+    mic.classList.toggle('on', !!micTrack);
+    mic.querySelector('span').textContent = micTrack ? 'Mic on' : 'Mic off';
     mic.disabled = !canMic;
-  }
 
-  function renderAll() { renderStatus(); renderPeople(); renderStage(); renderControls(); }
+    const hs = $('#hostStop');
+    hs.hidden = !(isHost() && st && !mine);
+    if (!hs.hidden) hs.querySelector('span').textContent = 'Stop ' + st.name + "'s " + (st.type === 'yt' ? 'video' : 'screen');
+
+    const note = $('#supportNote');
+    if (!room.media) {
+      note.hidden = false;
+      note.textContent = 'This is a large group, so it has YouTube and chat. Groups of up to ' + maxMedia + ' people also get voice and screen sharing.';
+    } else if (!canShare) {
+      note.hidden = false;
+      note.textContent = "This browser can't share a screen. You can still watch, talk and chat. To share, use Chrome, Edge or Firefox on a computer, or the Watchpair Android app on a phone.";
+    } else note.hidden = true;
+  }
 
   /* ---------- Chat ---------- */
-  function addSystem(text) {
-    const li = document.createElement('li');
-    li.className = 'sys';
-    li.textContent = text;
-    pushLog(li);
-  }
-  function addChat(name, text, mine) {
-    const li = document.createElement('li');
-    li.className = 'msg' + (mine ? ' me' : '');
-    const meta = document.createElement('div'); meta.className = 'meta';
-    const who = document.createElement('span'); who.className = 'who'; who.textContent = mine ? 'You' : name;
-    const time = document.createElement('span'); time.textContent = clock();
-    meta.append(who, time);
-    const p = document.createElement('p'); p.textContent = text;
-    li.append(meta, p);
-    pushLog(li);
-  }
   function pushLog(li) {
     const log = $('#chatLog');
-    const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    const near = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     log.append(li);
-    if (nearBottom) log.scrollTop = log.scrollHeight;
+    while (log.children.length > 300) log.firstChild.remove();
+    if (near) log.scrollTop = log.scrollHeight;
+  }
+  function addSystem(text) { pushLog(h('li', { class: 'sys', text })); }
+  function addChat(name, text, mine, ts) {
+    pushLog(h('li', { class: 'msg' + (mine ? ' me' : '') },
+      h('div', { class: 'meta' }, h('span', { class: 'who', text: mine ? 'You' : name }), h('span', { text: clock(ts) })),
+      h('p', { text })));
+  }
+  $('#chatForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = $('#chatInput');
+    const text = input.value.trim().slice(0, 500);
+    if (!text || !room) return;
+    input.value = '';
+    const res = await api('chat', { text });
+    if (res.ok) addChat(myName, text, true);
+    else { input.value = text; toast(res.error === 'slow' ? 'Slow down a little.' : 'Message not sent. Check your connection.'); }
+  });
+
+  /* ---------- Voice and screen: a direct connection to each person (groups up to 8) ---------- */
+  let sigChain = Promise.resolve();
+  function sendSignal(to, data) { sigChain = sigChain.then(() => api('signal', { to, data })); } // one at a time, so they arrive in order
+  const dsc = (d) => ({ type: d.type, sdp: d.sdp });
+  const myRoles = () => ({ mic: micOut.id, screen: screenOut.id });
+
+  function makePeer(uid) {
+    if (peers.has(uid) || uid === myUid || !room || !room.media) return peers.get(uid);
+    const pc = new RTCPeerConnection({ iceServers: ICE });
+    const p = { uid, pc, polite: myUid < uid, making: false, ignore: false, roles: {}, senders: {}, screenStream: null, micStream: null, audioEl: null, chain: Promise.resolve() };
+    peers.set(uid, p);
+    // "Perfect negotiation": both sides may offer at once, and the polite one backs down.
+    pc.onnegotiationneeded = async () => {
+      try {
+        p.making = true;
+        await pc.setLocalDescription();
+        sendSignal(uid, { description: dsc(pc.localDescription), roles: myRoles() });
+      } catch (e) { console.warn('negotiation', e); } finally { p.making = false; }
+    };
+    pc.onicecandidate = (e) => { if (e.candidate) sendSignal(uid, { candidate: e.candidate.toJSON() }); };
+    pc.ontrack = (e) => onRemoteTrack(p, e);
+    pc.oniceconnectionstatechange = () => { if (pc.iceConnectionState === 'failed') { try { pc.restartIce(); } catch { /* ignore */ } } };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'connected') tuneAll(); };
+    applyLocal(p);
+    return p;
   }
 
-  /* ---------- Messaging ---------- */
-  function send(msg) {
-    if (conn && conn.open) { try { conn.send(msg); } catch { /* ignore */ } }
+  function closePeer(uid) {
+    const p = peers.get(uid);
+    if (!p) return;
+    peers.delete(uid);
+    const pc = p.pc;
+    pc.onnegotiationneeded = pc.onicecandidate = pc.ontrack = pc.oniceconnectionstatechange = pc.onconnectionstatechange = null;
+    try { pc.close(); } catch { /* ignore */ }
+    if (p.audioEl) { p.audioEl.srcObject = null; p.audioEl.remove(); }
   }
 
-  function onData(msg) {
-    if (!msg || typeof msg !== 'object') return;
-    switch (msg.t) {
-      case 'hello':
-        remoteName = String(msg.name || 'Friend').slice(0, 24);
-        if (!connected) {
-          connected = true;
-          addSystem(remoteName + ' joined.');
-          startOutgoing();
-        }
-        renderAll();
-        break;
-      case 'full':
-        leaveRoom('That room already has two people.');
-        break;
-      case 'yt':
-        if (connected) ytRemote(msg);
-        break;
-      case 'chat':
-        if (connected && typeof msg.text === 'string') addChat(remoteName, msg.text.slice(0, 500), false);
-        break;
-      case 'screen':
-        remoteSharing = !!msg.on;
-        if (!msg.on) dropRemoteScreen();
-        renderAll();
-        break;
-      case 'mic':
-        remoteMic = !!msg.on;
-        if (!msg.on) dropRemoteVoice();
-        renderAll();
-        break;
+  function onSignal(from, data) {
+    if (!room || !room.media || from === myUid || !room.members.has(from)) return;
+    const p = peers.get(from) || makePeer(from);
+    if (!p) return;
+    p.chain = p.chain.then(() => handleSignal(p, data)).catch((e) => console.warn('signal', e));
+  }
+
+  async function handleSignal(p, data) {
+    const pc = p.pc;
+    if (data.roles && typeof data.roles === 'object') p.roles = { mic: String(data.roles.mic || ''), screen: String(data.roles.screen || '') };
+    if (data.description) {
+      const d = data.description;
+      const collision = d.type === 'offer' && (p.making || pc.signalingState !== 'stable');
+      p.ignore = !p.polite && collision;
+      if (p.ignore) return;
+      await pc.setRemoteDescription(d);
+      if (d.type === 'offer') {
+        await pc.setLocalDescription();
+        sendSignal(p.uid, { description: dsc(pc.localDescription), roles: myRoles() });
+      }
+    } else if (data.candidate) {
+      try { await pc.addIceCandidate(data.candidate); } catch (e) { if (!p.ignore) throw e; }
     }
   }
 
-  function setConn(c) {
-    conn = c;
-    const hello = () => send({ t: 'hello', name: myName });
-    if (c.open) hello(); else c.on('open', hello);
-    c.on('data', onData);
-    c.on('close', () => onRemoteGone(c));
-    c.on('error', () => onRemoteGone(c));
+  function onRemoteTrack(p, e) {
+    const stream = e.streams && e.streams[0];
+    if (!stream) return;
+    const role = stream.id === p.roles.screen ? 'screen' : stream.id === p.roles.mic ? 'mic' : (e.track.kind === 'video' ? 'screen' : 'mic');
+    if (role === 'screen') { p.screenStream = stream; renderStage(); }
+    else { p.micStream = stream; attachVoice(p); }
   }
 
-  function onRemoteGone(c) {
-    if (c !== conn) return;
-    const who = remoteName || 'Your friend';
-    const wasIn = inRoom;
-    conn = null; connected = false; remoteName = ''; remoteMic = false; remoteSharing = false;
-    dropRemoteScreen(); dropRemoteVoice();
-    safeClose(screenCall); screenCall = null;
-    safeClose(voiceCall); voiceCall = null;
-    if (leaving) return;
-    if (role === 'guest') {
-      leaveRoom(wasIn ? 'The host left the room.' : 'Could not connect to that room. Check the code and try again.');
-      return;
+  function attachVoice(p) {
+    if (!p.audioEl) {
+      const a = document.createElement('audio');
+      a.autoplay = true;
+      a.setAttribute('playsinline', '');
+      a.volume = curVol;
+      $('#voices').append(a);
+      p.audioEl = a;
     }
-    addSystem(who + ' left.');
-    renderAll();
+    if (p.audioEl.srcObject !== p.micStream) p.audioEl.srcObject = p.micStream;
+    tryPlay(p.audioEl);
   }
 
-  /* ---------- Media: calls ---------- */
-  function onCall(call) {
-    if (!conn || call.peer !== conn.peer) { safeClose(call); return; }
-    const kind = call.metadata && call.metadata.kind;
-    call.answer();
-    let seen = null;
-    call.on('stream', (s) => {
-      if (seen === s) return;
-      seen = s;
-      if (kind === 'screen') { if (ytActive) ytClose(false); remoteScreenStream = s; renderAll(); } else playVoice(s);
-    });
-    call.on('close', () => {
-      if (kind === 'screen' && remoteScreenCall === call) dropRemoteScreen();
-      if (kind !== 'screen' && remoteVoiceCall === call) dropRemoteVoice();
-    });
-    call.on('error', () => safeClose(call));
-    if (kind === 'screen') { const old = remoteScreenCall; remoteScreenCall = call; safeClose(old); }
-    else { const old = remoteVoiceCall; remoteVoiceCall = call; safeClose(old); }
+  // Put one of your tracks on a connection. The first time it adds a sender, after that it swaps the track in place, so turning the mic or screen on and off needs no new handshake.
+  function setSender(p, slot, track, stream) {
+    const s = p.senders[slot];
+    if (s) { s.replaceTrack(track).catch(() => {}); }
+    else if (track) { p.senders[slot] = p.pc.addTrack(track, stream); }
   }
+  function applyLocal(p) {
+    setSender(p, 'mic', micTrack, micOut);
+    setSender(p, 'sv', screenV, screenOut);
+    setSender(p, 'sa', screenA, screenOut);
+  }
+  function applyLocalAll() { peers.forEach(applyLocal); tuneAll(); }
 
-  function dropRemoteScreen() {
-    const c = remoteScreenCall;
-    remoteScreenCall = null; remoteScreenStream = null;
-    safeClose(c);
-    if (inRoom) { renderStage(); renderPeople(); }
-  }
-  function dropRemoteVoice() {
-    const c = remoteVoiceCall;
-    remoteVoiceCall = null;
-    safeClose(c);
-    const a = $('#remoteVoice');
-    a.srcObject = null;
-  }
-  function playVoice(stream) {
-    const a = $('#remoteVoice');
-    a.srcObject = stream;
-    tryPlay(a);
-  }
-
-  function tuneBitrate(call) {
-    const pc = call.peerConnection;
-    if (!pc) return;
-    pc.addEventListener('connectionstatechange', () => {
-      if (pc.connectionState !== 'connected') return;
-      pc.getSenders().forEach((s) => {
-        if (!s.track || s.track.kind !== 'video') return;
-        try {
-          const p = s.getParameters();
-          if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-          p.encodings[0].maxBitrate = MAX_VIDEO_BITRATE;
-          s.setParameters(p).catch(() => {});
-        } catch { /* ignore */ }
-      });
+  function tuneAll() {
+    const per = Math.min(MAX_VIDEO_BITRATE, Math.max(600000, Math.floor(UPLOAD_BUDGET / Math.max(1, peers.size))));
+    peers.forEach((p) => {
+      const s = p.senders.sv;
+      if (!s || !s.track) return;
+      try {
+        const prm = s.getParameters();
+        if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
+        prm.encodings[0].maxBitrate = per;
+        s.setParameters(prm).catch(() => {});
+      } catch { /* ignore */ }
     });
   }
 
-  function callScreen() {
-    if (!peer || !conn || !screenStream) return;
-    safeClose(screenCall);
-    const call = peer.call(conn.peer, screenStream, { metadata: { kind: 'screen' } });
-    if (!call) return;
-    screenCall = call;
-    call.on('close', () => { if (screenCall === call) screenCall = null; });
-    call.on('error', () => {});
-    tuneBitrate(call);
-  }
-  function callVoice() {
-    if (!peer || !conn || !micStream) return;
-    safeClose(voiceCall);
-    const call = peer.call(conn.peer, micStream, { metadata: { kind: 'voice' } });
-    if (!call) return;
-    voiceCall = call;
-    call.on('close', () => { if (voiceCall === call) voiceCall = null; });
-    call.on('error', () => {});
-  }
-  function startOutgoing() {
-    if (screenStream) { send({ t: 'screen', on: true }); callScreen(); }
-    if (micStream) { send({ t: 'mic', on: true }); callVoice(); }
-    if (ytActive) send(ytSnapshot());
+  /* ---------- Your screen ---------- */
+  function stageBusyMsg() {
+    const st = room.stage;
+    return st.name + (st.type === 'yt' ? ' is playing a video.' : ' is sharing a screen.') + (isHost() ? ' Use the Stop button first.' : ' Wait until they stop.');
   }
 
-  /* ---------- Media: your screen and mic ---------- */
   async function toggleShare() {
-    if (screenStream) { stopShare(); return; }
+    if (!room || !room.media) return;
+    if (shareActive) { stopShare(true); return; }
+    if (room.stage && room.stage.uid !== myUid) { toast(stageBusyMsg(), 5000); return; }
     if (native) { startNativeShare(); return; }
     if (!canShare) { toast("This browser can't share a screen. Try Chrome or Edge on a computer."); return; }
     let s;
@@ -613,34 +1170,58 @@
       if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') toast('Could not start sharing: ' + (e.message || e.name), 6000);
       return;
     }
-    screenStream = s;
-    if (ytActive) ytClose(true); // sharing a screen replaces the YouTube video for both people
-    const vt = s.getVideoTracks()[0];
-    if (vt) {
-      try { vt.contentHint = 'motion'; } catch { /* ignore */ }
-      vt.addEventListener('ended', () => { if (screenStream === s) stopShare(); });
-    }
+    if (!(await claimScreen())) { s.getTracks().forEach((t) => t.stop()); return; }
+    beginShare(s);
     if (!s.getAudioTracks().length && !audioHintShown) {
       audioHintShown = true;
       toast('Sharing without sound. To share sound, pick a browser tab and tick "Also share tab audio".', 7000);
     }
-    if (connected) { send({ t: 'screen', on: true }); callScreen(); }
-    renderAll();
   }
-  function stopShare() {
-    if (!screenStream) return;
-    screenStream.getTracks().forEach((t) => t.stop());
-    screenStream = null;
+
+  async function claimScreen() {
+    const res = await api('stage', { action: 'screen' });
+    if (!res.ok) {
+      toast(res.error === 'busy' ? (res.by || 'Someone') + ' is already showing something.' : res.error === 'nomedia' ? 'This group is too big for screen sharing.' : 'Could not start sharing. Try again.', 5000);
+      return false;
+    }
+    if (!room) return false;
+    if (ytActive) ytCloseLocal();
+    room.stage = res.stage;
+    return true;
+  }
+
+  function beginShare(stream) {
+    shareStream = stream;
+    shareActive = true;
+    screenV = stream.getVideoTracks()[0] || null;
+    screenA = stream.getAudioTracks()[0] || null;
+    if (screenV) {
+      try { screenV.contentHint = native ? 'detail' : 'motion'; } catch { /* ignore */ }
+      screenV.addEventListener('ended', () => { if (shareStream === stream) stopShare(true); });
+    }
+    applyLocalAll();
+    renderRoom();
+  }
+
+  function stopShare(notify) {
+    if (!shareActive) return;
+    shareActive = false;
+    const stream = shareStream;
+    shareStream = null; screenV = null; screenA = null;
+    if (stream) stream.getTracks().forEach((t) => t.stop());
     if (native) nativeCleanup(true);
-    safeClose(screenCall); screenCall = null;
-    send({ t: 'screen', on: false });
-    if (inRoom) renderAll();
+    peers.forEach((p) => { setSender(p, 'sv', null); setSender(p, 'sa', null); });
+    if (notify && room) {
+      api('stage', { action: 'stop' }).then((res) => {
+        if (res.ok && room && room.stage && room.stage.type === 'screen' && room.stage.uid === myUid) { room.stage = null; renderRoom(); }
+      });
+    }
+    if (room) renderRoom();
   }
 
   /* ---------- Android app: share the phone screen ---------- */
-  // Android browsers cannot capture the screen. Inside the Watchpair Android app, the app
-  // captures it and sends JPEG frames to window.__wpFrame. They are drawn on a canvas, and the
-  // canvas stream is shared like any other screen.
+  // Android browsers cannot capture the screen. Inside the Watchpair Android app, the app captures it and
+  // sends JPEG frames to window.__wpFrame. They are drawn on a canvas and the canvas stream is shared like any screen.
   let nativeCanvas = null, nativeCtx = null, nativeStream = null, nativeLast = null;
   let nativeTimer = null, nativeStarting = false, nativeBusy = false;
 
@@ -656,7 +1237,7 @@
     nativeStream = nativeCanvas.captureStream(15);
 
     window.__wpFrame = (b64) => {
-      if (nativeBusy || !nativeCanvas) return; // drop frames if the page is still decoding the last one
+      if (nativeBusy || !nativeCanvas) return; // drop frames while the last one is still decoding
       nativeBusy = true;
       const img = new Image();
       img.onload = () => {
@@ -673,26 +1254,19 @@
       img.onerror = () => { nativeBusy = false; };
       img.src = 'data:image/jpeg;base64,' + b64;
     };
-    window.__wpNativeStopped = () => { if (screenStream) stopShare(); else nativeCleanup(false); };
+    window.__wpNativeStopped = () => { if (shareActive) stopShare(true); else nativeCleanup(false); };
     window.__wpNativeDenied = () => { nativeCleanup(false); toast('Screen capture was not allowed.'); };
 
-    try {
-      window.AndroidBridge.startCapture();
-    } catch {
-      nativeCleanup(false);
-      toast('Could not start screen capture.');
-    }
+    try { window.AndroidBridge.startCapture(); } catch { nativeCleanup(false); toast('Could not start screen capture.'); }
   }
 
-  function beginNativeShare() {
-    screenStream = nativeStream;
-    if (ytActive) ytClose(true);
-    const vt = screenStream.getVideoTracks()[0];
-    if (vt) { try { vt.contentHint = 'detail'; } catch { /* ignore */ } }
+  async function beginNativeShare() {
+    const stream = nativeStream;
+    if (!(await claimScreen())) { nativeCleanup(true); return; }
+    if (stream !== nativeStream) { stopShare(true); return; }
     // A still screen sends no new frames, so redraw the last one a few times a second.
     nativeTimer = setInterval(() => { if (nativeLast && nativeCtx) nativeCtx.drawImage(nativeLast, 0, 0); }, 250);
-    if (connected) { send({ t: 'screen', on: true }); callScreen(); }
-    renderAll();
+    beginShare(stream);
   }
 
   function nativeCleanup(stopApp) {
@@ -705,31 +1279,63 @@
     if (stopApp) { try { window.AndroidBridge.stopCapture(); } catch { /* ignore */ } }
   }
 
+  /* ---------- Your microphone ---------- */
   async function toggleMic() {
-    if (micStream) { stopMic(); return; }
+    if (!room || !room.media) return;
+    if (micTrack) { stopMic(true); return; }
     if (!canMic) { toast('The microphone needs https:// and a supported browser.'); return; }
+    let s;
     try {
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (e) {
       toast(e && e.name === 'NotAllowedError' ? "Microphone is blocked. Allow it in your browser's site settings." : 'Could not open the microphone.', 5000);
       return;
     }
-    if (connected) { send({ t: 'mic', on: true }); callVoice(); }
-    renderAll();
+    if (!room) { s.getTracks().forEach((t) => t.stop()); return; }
+    micSrc = s;
+    micTrack = s.getAudioTracks()[0];
+    applyLocalAll();
+    setMyMic(true);
+    renderRoom();
   }
-  function stopMic() {
-    if (!micStream) return;
-    micStream.getTracks().forEach((t) => t.stop());
-    micStream = null;
-    safeClose(voiceCall); voiceCall = null;
-    send({ t: 'mic', on: false });
-    if (inRoom) renderAll();
+  function stopMic(notify) {
+    if (!micTrack) return;
+    if (micSrc) micSrc.getTracks().forEach((t) => t.stop());
+    micSrc = null; micTrack = null;
+    peers.forEach((p) => setSender(p, 'mic', null));
+    if (notify) setMyMic(false);
+    if (room) renderRoom();
+  }
+  function setMyMic(on) {
+    if (room && room.members.has(myUid)) room.members.get(myUid).mic = on;
+    api('presence', { mic: on });
+  }
+
+  /* ---------- What is on the big screen ---------- */
+  function applyStage(stage) {
+    if (!room) return;
+    room.stage = stage || null;
+    if (shareActive && !(stage && stage.type === 'screen' && stage.uid === myUid)) stopShare(false); // somebody else's choice ended your share
+    if (ytActive && !(stage && stage.type === 'yt')) ytCloseLocal();
+    if (stage && stage.type === 'yt' && stage.yt && !(ytActive && ytId === stage.yt.id)) {
+      if (stage.uid !== myUid || !ytActive) ytOpen(stage.yt.id, stage.yt.time, stage.yt.playing);
+    }
+    renderRoom();
+  }
+
+  async function hostStopStage() {
+    if (!room || !room.stage) return;
+    const res = await api('stage', { action: 'stop' });
+    if (res.ok) { room.stage = null; ytCloseLocal(); renderRoom(); }
+    else toast('Could not stop it.');
   }
 
   /* ---------- YouTube: watch together ---------- */
-  // Both people load the same video in the official YouTube player. Play, pause and seeking are
-  // sent over the data channel so the two players stay in step. Nothing is screen-captured, so it
-  // works on phones too. Videos whose owner blocks embedding cannot play here.
+  // Everyone loads the same video in the official YouTube player. Play, pause and seeking go through the server
+  // so every player stays in step. Nothing is screen-captured, so it works on phones and in big groups.
+  // Videos whose owner blocks embedding cannot play here.
+  let yt = null, ytActive = false, ytId = '', ytStart = 0, ytIgnoreUntil = 0, ytFirstPlayUntil = 0;
+  let ytLastT = 0, ytLastWall = 0, ytLastPlaying = false, ytPoll = null, ytApiPromise = null, ytPlayerPromise = null;
   const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 
   function parseStart(v) {
@@ -739,7 +1345,6 @@
     if (!m) return 0;
     return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
   }
-
   function parseYouTube(input) {
     const raw = String(input || '').trim();
     if (!raw) return null;
@@ -781,8 +1386,7 @@
     ytPlayerPromise = loadYtApi().then(() => new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('timeout')), 15000);
       const cfg = {
-        width: '100%',
-        height: '100%',
+        width: '100%', height: '100%',
         playerVars: { playsinline: 1, rel: 0, enablejsapi: 1 },
         events: {
           onReady: (e) => { clearTimeout(timer); yt = e.target; resolve(yt); },
@@ -797,11 +1401,11 @@
     return ytPlayerPromise;
   }
 
+  const ytSend = (a, time) => { api('yt', { a, time }); };
   function ytWithIgnore(fn) {
     ytIgnoreUntil = performance.now() + 1500; // events caused by our own commands are not echoed back
     try { fn(); } catch { /* ignore */ }
   }
-
   function ytTrack(p) {
     try {
       ytLastT = p.getCurrentTime();
@@ -809,7 +1413,6 @@
       ytLastPlaying = p.getPlayerState() === window.YT.PlayerState.PLAYING;
     } catch { /* ignore */ }
   }
-
   function ytOnState(e) {
     if (!ytActive || !e.target) return;
     const p = e.target;
@@ -818,12 +1421,11 @@
     if (e.data === PS.PLAYING && now < ytFirstPlayUntil) {
       ytFirstPlayUntil = 0; // the first start after loading is not a user action
     } else if (now >= ytIgnoreUntil) {
-      if (e.data === PS.PLAYING) send({ t: 'yt', a: 'play', time: p.getCurrentTime() });
-      else if (e.data === PS.PAUSED) send({ t: 'yt', a: 'pause', time: p.getCurrentTime() });
+      if (e.data === PS.PLAYING) ytSend('play', p.getCurrentTime());
+      else if (e.data === PS.PAUSED) ytSend('pause', p.getCurrentTime());
     }
     ytTrack(p);
   }
-
   function ytOnError(e) {
     const code = e && e.data;
     let msg = 'YouTube could not play this video.';
@@ -831,9 +1433,9 @@
     else if (code === 101 || code === 150) msg = "The owner of this video doesn't allow it to play outside YouTube. Try another video.";
     else if (code === 153) msg = 'YouTube refused to play here. Open Watchpair from its https:// address.';
     toast(msg, 6000);
-    ytClose(true);
+    if (room && room.stage && (room.stage.uid === myUid || isHost())) stopYouTube();
+    else { ytCloseLocal(); if (room) renderStage(); }
   }
-
   // Catches seeks made while paused, which send no state event.
   function ytPollTick() {
     if (!yt || !ytActive || typeof yt.getCurrentTime !== 'function') return;
@@ -843,7 +1445,7 @@
     const PS = window.YT.PlayerState;
     if (now >= ytIgnoreUntil && st !== PS.BUFFERING) {
       const expected = ytLastPlaying ? ytLastT + (now - ytLastWall) / 1000 : ytLastT;
-      if (Math.abs(cur - expected) > 1.5) send({ t: 'yt', a: 'seek', time: cur });
+      if (Math.abs(cur - expected) > 1.5) ytSend('seek', cur);
     }
     ytLastT = cur;
     ytLastWall = now;
@@ -854,15 +1456,12 @@
     ytActive = true;
     ytId = id;
     ytStart = start || 0;
-    renderAll();
+    renderStage();
     let p;
     try {
       p = await ensurePlayer();
     } catch {
-      if (ytActive && ytId === id) {
-        toast('Could not load YouTube. Check your internet connection.', 5000);
-        ytClose(true);
-      }
+      if (ytActive && ytId === id) { toast('Could not load YouTube. Check your internet connection.', 5000); ytCloseLocal(); if (room) renderStage(); }
       return false;
     }
     if (!ytActive || ytId !== id) return false;
@@ -878,29 +1477,14 @@
     ytPoll = setInterval(ytPollTick, 500);
     return true;
   }
-
-  function ytClose(broadcast) {
+  function ytCloseLocal() {
     if (!ytActive) return;
     ytActive = false;
     ytId = '';
     clearInterval(ytPoll);
     ytPoll = null;
     try { if (yt && yt.stopVideo) yt.stopVideo(); } catch { /* ignore */ }
-    if (broadcast) send({ t: 'yt', a: 'close' });
-    if (inRoom) renderAll();
   }
-
-  function ytSnapshot() {
-    let time = ytStart, playing = true;
-    try {
-      if (yt && yt.getCurrentTime) {
-        time = yt.getCurrentTime();
-        playing = yt.getPlayerState() === window.YT.PlayerState.PLAYING;
-      }
-    } catch { /* ignore */ }
-    return { t: 'yt', a: 'load', id: ytId, time, playing };
-  }
-
   function ytApply(action, t) {
     ytWithIgnore(() => {
       if (Math.abs(yt.getCurrentTime() - t) > 1) yt.seekTo(t, true);
@@ -912,197 +1496,39 @@
     if (action === 'play') ytLastPlaying = true;
     else if (action === 'pause') ytLastPlaying = false;
   }
-
   function ytRemote(msg) {
     const t = Math.max(0, Math.min(Number(msg.time) || 0, 1e6));
-    if (msg.a === 'load') {
-      if (typeof msg.id !== 'string' || !YT_ID.test(msg.id)) return;
-      if (screenStream) stopShare();
-      if (ytActive && ytId === msg.id && yt) { ytApply(msg.playing === false ? 'pause' : 'play', t); return; }
-      ytOpen(msg.id, t, msg.playing !== false);
-    } else if (msg.a === 'play' || msg.a === 'pause' || msg.a === 'seek') {
-      if (ytActive && yt) ytApply(msg.a, t);
-    } else if (msg.a === 'close') {
-      ytClose(false);
-    }
+    if (msg.a === 'play' || msg.a === 'pause' || msg.a === 'seek') ytApply(msg.a, t);
   }
 
   async function startYouTube(p) {
-    if (remoteScreenStream || remoteSharing) {
-      toast(remoteName + ' is sharing a screen. Ask them to stop first.', 5000);
-      return;
-    }
-    if (screenStream) stopShare();
+    if (!room) return;
+    if (room.stage && room.stage.uid !== myUid) { toast(stageBusyMsg(), 5000); return; }
+    const res = await api('stage', { action: 'yt', id: p.id, time: p.start });
+    if (!res.ok) { toast(res.error === 'busy' ? (res.by || 'Someone') + ' is already showing something.' : 'Could not start the video.', 5000); return; }
+    if (!room) return;
+    if (shareActive) stopShare(false);
+    room.stage = res.stage;
     $('#ytForm').hidden = true;
     $('#ytUrl').value = '';
-    send({ t: 'yt', a: 'load', id: p.id, time: p.start, playing: true });
+    renderRoom();
     await ytOpen(p.id, p.start, true);
   }
-
-  /* ---------- Peer and room lifecycle ---------- */
-  function openPeer(id) {
-    return new Promise((resolve, reject) => {
-      const p = new Peer(id, PEER_OPTIONS);
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        try { p.destroy(); } catch { /* ignore */ }
-        reject({ type: 'timeout' });
-      }, 12000);
-      p.on('open', () => {
-        if (settled) return;
-        settled = true; clearTimeout(timer);
-        peer = p; bindPeer(p);
-        resolve(p);
-      });
-      p.on('error', (e) => {
-        if (settled) return;
-        settled = true; clearTimeout(timer);
-        try { p.destroy(); } catch { /* ignore */ }
-        reject(e);
-      });
-    });
+  async function stopYouTube() {
+    ytCloseLocal();
+    const res = await api('stage', { action: 'stop' });
+    if (room && (res.ok || !room.stage)) { room.stage = null; renderRoom(); }
   }
 
-  function bindPeer(p) {
-    p.on('connection', (c) => {
-      if (role !== 'host') { safeClose(c); return; }
-      if (conn && conn.open) {
-        c.on('open', () => { try { c.send({ t: 'full' }); } catch { /* ignore */ } setTimeout(() => safeClose(c), 400); });
-        return;
-      }
-      setConn(c);
-    });
-    p.on('call', onCall);
-    p.on('disconnected', () => {
-      if (!leaving && peer === p && !p.destroyed) { try { p.reconnect(); } catch { /* ignore */ } }
-    });
-    p.on('error', (e) => {
-      if (leaving || peer !== p) return;
-      if (e.type === 'peer-unavailable') { leaveRoom('Room not found. Check the code and try again.'); return; }
-      if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) {
-        toast('Lost contact with the connection server. Trying again…'); return;
-      }
-      toast('Connection problem: ' + (e.type || 'unknown'), 5000);
-    });
-  }
-
-  function failMessage(e) {
-    switch (e && e.type) {
-      case 'network': case 'server-error': case 'socket-error': case 'socket-closed': case 'timeout':
-        return "Can't reach the connection server. Check your internet and try again.";
-      case 'browser-incompatible':
-        return "This browser can't make video connections. Try the latest Chrome, Edge or Firefox.";
-      default:
-        return 'Could not connect (' + ((e && e.type) || 'unknown error') + '). Try again.';
-    }
-  }
-
-  function readName(fallback) {
-    const n = $('#name').value.trim().slice(0, 24);
-    store.set('watchpair-name', n);
-    return n || fallback;
-  }
-
-  async function createRoom() {
-    homeNote('');
-    myName = readName('Host');
-    busy(true);
-    for (let i = 0; i < 5; i++) {
-      const c = genCode();
-      try {
-        await openPeer(idFor(c));
-        code = c; role = 'host';
-        busy(false);
-        enterRoom();
-        return;
-      } catch (e) {
-        if (e && e.type === 'unavailable-id') continue;
-        busy(false);
-        homeNote(failMessage(e));
-        return;
-      }
-    }
-    busy(false);
-    homeNote('Could not find a free room code. Try again.');
-  }
-
-  async function joinRoom(c) {
-    homeNote('');
-    myName = readName('Guest');
-    busy(true);
-    try {
-      await openPeer(undefined);
-    } catch (e) {
-      busy(false);
-      homeNote(failMessage(e));
-      return;
-    }
-    code = c; role = 'guest';
-    const connection = peer.connect(idFor(c), { reliable: true });
-    setConn(connection);
-    const timer = setTimeout(() => {
-      if (!connection.open && !leaving) leaveRoom('Could not reach that room. Check the code and try again.');
-    }, 12000);
-    connection.on('open', () => { clearTimeout(timer); if (!inRoom) enterRoom(); });
-  }
-
-  async function keepAwake() {
-    try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch { /* ignore */ }
-  }
-
-  function enterRoom() {
-    busy(false);
-    inRoom = true;
-    $('#home').hidden = true;
-    $('#room').hidden = false;
-    $('#roomCode').textContent = code;
-    $('#chatLog').textContent = '';
-    addSystem(role === 'host' ? 'Room created. Send the code or invite link to your friend.' : 'You joined the room.');
-    renderAll();
-    keepAwake();
-    window.scrollTo(0, 0);
-  }
-
-  function leaveRoom(msg) {
-    if (leaving) return;
-    leaving = true;
-    ytClose(false);
-    $('#ytForm').hidden = true;
-    stopShare(); stopMic();
-    dropRemoteScreen(); dropRemoteVoice();
-    safeClose(screenCall); safeClose(voiceCall);
-    safeClose(conn);
-    try { if (peer) peer.destroy(); } catch { /* ignore */ }
-    try { if (wake) wake.release().catch(() => {}); } catch { /* ignore */ }
-    wake = null; peer = null; conn = null;
-    role = ''; code = ''; inRoom = false; connected = false; remoteName = '';
-    remoteMic = false; remoteSharing = false; screenCall = null; voiceCall = null;
-    $('#stageVideo').srcObject = null;
-    $('#soundBtn').hidden = true;
-    $('#room').hidden = true;
-    $('#home').hidden = false;
-    busy(false);
-    homeNote(msg || '');
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    leaving = false;
-  }
-
-  /* ---------- Wiring ---------- */
-  $('#createBtn').addEventListener('click', createRoom);
-  $('#joinForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const c = cleanCode($('#code').value);
-    if (c.length !== 6) { homeNote('Enter the 6-character room code.'); return; }
-    joinRoom(c);
-  });
-  $('#code').addEventListener('input', (e) => { e.target.value = cleanCode(e.target.value); });
-
+  /* ---------- Room wiring ---------- */
   $('#shareBtn').addEventListener('click', toggleShare);
   $('#micBtn').addEventListener('click', toggleMic);
+  $('#hostStop').addEventListener('click', hostStopStage);
   $('#ytBtn').addEventListener('click', () => {
-    if (ytActive) { ytClose(true); return; }
+    if (!room) return;
+    const st = room.stage;
+    if (st && st.uid === myUid && st.type === 'yt') { stopYouTube(); return; }
+    if (st && st.uid !== myUid) { toast(stageBusyMsg(), 5000); return; }
     const f = $('#ytForm');
     f.hidden = !f.hidden;
     if (!f.hidden) $('#ytUrl').focus();
@@ -1113,66 +1539,50 @@
     if (!p) { toast("That doesn't look like a YouTube link."); return; }
     startYouTube(p);
   });
-  $('#leaveBtn').addEventListener('click', () => leaveRoom(''));
-  $('#copyCode').addEventListener('click', () => copyText(code, 'Room code copied.'));
+  $('#leaveBtn').addEventListener('click', leaveGroup);
+  $('#copyCode').addEventListener('click', () => room && copyText(room.id, 'Group code copied.'));
   $('#copyLink').addEventListener('click', () => {
+    if (!room) return;
     const base = location.href.split('#')[0].split('?')[0];
-    copyText(base + '#' + code, 'Invite link copied. Send it to your friend.');
+    copyText(base + '#' + room.id, 'Invite link copied. Send it to your friends.');
   });
-
   $('#fsBtn').addEventListener('click', () => {
     const w = $('#stageWrap'), v = $('#stageVideo');
     if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
     if (w.requestFullscreen) w.requestFullscreen().catch(() => {});
     else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
   });
-
   $('#vol').addEventListener('input', (e) => {
-    const vol = Number(e.target.value) / 100;
-    $('#stageVideo').volume = vol;
-    $('#remoteVoice').volume = vol;
+    curVol = Number(e.target.value) / 100;
+    $('#stageVideo').volume = curVol;
+    peers.forEach((p) => { if (p.audioEl) p.audioEl.volume = curVol; });
   });
-
   $('#soundBtn').addEventListener('click', () => {
     $('#stageVideo').play().catch(() => {});
-    $('#remoteVoice').play().catch(() => {});
+    peers.forEach((p) => { if (p.audioEl) p.audioEl.play().catch(() => {}); });
     $('#soundBtn').hidden = true;
   });
 
-  $('#chatForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const input = $('#chatInput');
-    const text = input.value.trim().slice(0, 500);
-    if (!text) return;
-    if (!connected) { toast('Nobody else is in the room yet.'); return; }
-    send({ t: 'chat', text });
-    addChat(myName, text, true);
-    input.value = '';
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && room) keepAwake(); });
+  window.addEventListener('pagehide', (e) => {
+    // Free your seat right away when the tab closes. Reloading rejoins through the #code in the address.
+    if (room && !e.persisted) { try { navigator.sendBeacon('/api', JSON.stringify({ type: 'leave', sid })); } catch { /* ignore */ } }
   });
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && inRoom) keepAwake();
-  });
-  window.addEventListener('pagehide', () => { try { if (peer) peer.destroy(); } catch { /* ignore */ } });
-
-  /* ---------- Start ---------- */
-  $('#name').value = store.get('watchpair-name');
-  function readInvite() {
-    const c = cleanCode(location.hash.replace('#', ''));
-    if (c.length === 6 && !inRoom) {
-      $('#code').value = c;
-      homeNote('You were invited to room ' + c + '. Add your name and press Join.');
-    }
-  }
-  readInvite();
   window.addEventListener('hashchange', readInvite);
 
-  if (typeof Peer === 'undefined') {
-    homeNote("Could not load the connection library. Check your internet and reload the page.");
-    $('#createBtn').disabled = true;
-    $('#joinBtn').disabled = true;
+  /* ---------- Start ---------- */
+  syncSizes();
+  renderUser();
+  renderLobby();
+  renderBanner();
+  if (!window.EventSource || !window.RTCPeerConnection) {
+    $('#connBanner').hidden = false;
+    $('#connBanner').textContent = "This browser is too old for Watchpair. Try the latest Chrome, Edge, Firefox or Safari.";
+  } else {
+    connect();
   }
-  if (!window.isSecureContext) $('#secureNote').hidden = false;
+  readInvite();
+  if (!myName) openNameDlg();
 })();
 </script>
 </body>
