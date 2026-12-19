@@ -30,6 +30,14 @@ const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 let ICE = null;
 try { if (process.env.ICE_SERVERS) ICE = JSON.parse(process.env.ICE_SERVERS); } catch { console.error('ICE_SERVERS is not valid JSON, ignoring it'); }
 
+// YouTube search. Create a free key (see README steps) and set it as YOUTUBE_API_KEY on the host.
+// Without a key everything else works, and people paste YouTube links instead of searching.
+const YT_KEY = process.env.YOUTUBE_API_KEY || '';
+const YT_BASE = process.env.YT_API_BASE || 'https://www.googleapis.com/youtube/v3'; // only changed by tests
+const YT_TTL = 6 * 60 * 60 * 1000;   // a search is remembered for 6 hours, because the free daily allowance is small
+const YT_CACHE_MAX = 500;
+const ytCache = new Map();           // search words -> { at, items }
+
 const clients = new Map();    // secret session id -> client
 const byUid = new Map();      // public id -> client
 const rooms = new Map();      // room code -> room
@@ -129,6 +137,64 @@ function removeClient(c) {
   byUid.delete(c.uid);
 }
 const roomOf = (c) => (c.room ? rooms.get(c.room) : null);
+
+
+/* ---------- YouTube search ---------- */
+function decodeEntities(str) {
+  return String(str).replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => {
+    const k = e.toLowerCase();
+    if (k === 'amp') return '&';
+    if (k === 'lt') return '<';
+    if (k === 'gt') return '>';
+    if (k === 'quot') return '"';
+    if (k === 'apos') return "'";
+    const n = k[1] === 'x' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10);
+    return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
+  });
+}
+function isoSeconds(d) {
+  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(String(d || ''));
+  if (!m) return 0;
+  return (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0);
+}
+async function googleGet(endpoint, params) {
+  const u = new URL(YT_BASE + '/' + endpoint);
+  u.search = new URLSearchParams({ ...params, key: YT_KEY }).toString();
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 7000);
+  try {
+    const r = await fetch(u, { signal: ctl.signal });
+    if (!r.ok) {
+      let reason = '';
+      try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || (j.error && j.error.status) || ''; } catch { /* ignore */ }
+      const err = new Error('YouTube API ' + r.status + ' ' + reason); // the key is never put in the message
+      err.code = /quota|limit/i.test(reason) || r.status === 429 ? 'quota' : 'failed';
+      throw err;
+    }
+    return await r.json();
+  } finally { clearTimeout(timer); }
+}
+async function ytSearch(q) {
+  const key = q.toLowerCase();
+  const hit = ytCache.get(key);
+  if (hit && now() - hit.at < YT_TTL) return hit.items;
+  const found = await googleGet('search', { part: 'snippet', type: 'video', videoEmbeddable: 'true', videoSyndicated: 'true', safeSearch: 'moderate', maxResults: '12', q });
+  const base = (found.items || [])
+    .filter((i) => i && i.id && YT_ID.test(String(i.id.videoId || '')) && i.snippet)
+    .map((i) => ({ id: i.id.videoId, title: clean(decodeEntities(i.snippet.title), 120), channel: clean(decodeEntities(i.snippet.channelTitle), 60), dur: 0 }));
+  let items = base;
+  if (base.length) {
+    try { // lengths, and a second check that each video really allows embedding. If this extra step fails the results are still shown.
+      const info = await googleGet('videos', { part: 'contentDetails,status', id: base.map((b) => b.id).join(',') });
+      const byId = new Map((info.items || []).map((v) => [v.id, v]));
+      items = base.filter((b) => { const v = byId.get(b.id); return !(v && v.status && v.status.embeddable === false); })
+        .map((b) => { const v = byId.get(b.id); return { ...b, dur: v && v.contentDetails ? isoSeconds(v.contentDetails.duration) : 0 }; });
+    } catch { items = base; }
+  }
+  if (ytCache.size >= YT_CACHE_MAX) ytCache.delete(ytCache.keys().next().value);
+  ytCache.set(key, { at: now(), items });
+  return items;
+}
 
 /* ---------- actions the browser can ask for ---------- */
 const handlers = {
@@ -242,6 +308,22 @@ const handlers = {
     return { ok: true, stage: view };
   },
 
+
+  async ytsearch(c, m) {
+    if (!roomOf(c)) return { ok: false };
+    if (!YT_KEY) return { ok: false, error: 'nokey' };
+    const q = clean(m.q, 80);
+    if (q.length < 2) return { ok: false, error: 'q' };
+    const t = now();
+    c.ytTimes = (c.ytTimes || []).filter((x) => t - x < 60000);
+    if (!ytCache.has(q.toLowerCase())) { // searches answered from memory are free, so they are not counted
+      if (c.ytTimes.length >= 6) return { ok: false, error: 'slow' };
+      c.ytTimes.push(t);
+    }
+    try { return { ok: true, items: await ytSearch(q) }; }
+    catch (e) { console.error('youtube search failed:', e.message); return { ok: false, error: e.code === 'quota' ? 'quota' : 'failed' }; }
+  },
+
   yt(c, m) {
     const room = roomOf(c);
     if (!room || !room.stage || room.stage.type !== 'yt' || !room.yt) return { ok: false };
@@ -305,10 +387,11 @@ function openStream(req, res, url) {
     Connection: 'keep-alive',
     'X-Accel-Buffering': 'no'
   });
+  res.write(':' + ' '.repeat(2048) + '\n'); // padding so proxies that buffer small responses let the stream through
   res.write('retry: 2000\n\n');
   const room = roomOf(c);
   push(c, {
-    type: 'welcome', uid: c.uid, ice: ICE, rooms: lobbyList(), cats: CATEGORIES, maxMedia: MAX_MEDIA, maxCap: MAX_CAPACITY,
+    type: 'welcome', uid: c.uid, ice: ICE, ytSearch: !!YT_KEY, rooms: lobbyList(), cats: CATEGORIES, maxMedia: MAX_MEDIA, maxCap: MAX_CAPACITY,
     room: room ? roomState(room) : null
   });
   req.on('close', () => {
@@ -344,7 +427,7 @@ const server = http.createServer(async (req, res) => {
       const c = clients.get(String(body.sid || ''));
       if (!c) { sendJson(res, 401, { ok: false, error: 'session' }); return; }
       if (!Object.prototype.hasOwnProperty.call(handlers, body.type)) { sendJson(res, 400, { ok: false, error: 'type' }); return; }
-      sendJson(res, 200, handlers[body.type](c, body) || { ok: true });
+      sendJson(res, 200, (await handlers[body.type](c, body)) || { ok: true });
     } catch (e) {
       sendJson(res, 400, { ok: false, error: 'bad request' });
     }
