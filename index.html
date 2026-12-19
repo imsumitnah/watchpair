@@ -164,6 +164,17 @@
   .btn[data-mic="off"] .slash{display:block}
   .support{font-size:13px;color:#f3d89a}
   .yt-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  #ytDlg{width:min(94vw,780px)}
+  .yt-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;max-height:min(52dvh,460px);overflow:auto;align-content:start}
+  .yt-results:empty{display:none}
+  .yt-results>p{grid-column:1/-1}
+  .yres{display:grid;gap:6px;text-align:left;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;align-content:start;min-width:0}
+  .yres:hover{border-color:var(--accent)}
+  .ythumb{position:relative;display:block;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:#000}
+  .ythumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .ydur{position:absolute;right:6px;bottom:6px;padding:1px 6px;border-radius:4px;background:rgba(0,0,0,.82);font-size:12px;font-variant-numeric:tabular-nums}
+  .ytitle{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .ych{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #ytWrap{position:absolute;inset:0;background:#000}
   #ytWrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .side{display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -290,10 +301,6 @@
         <label class="vol"><svg class="i" data-i="vol"></svg><input type="range" id="vol" min="0" max="100" value="100" aria-label="Volume"></label>
         <button class="btn danger leave" id="leaveBtn" type="button"><svg class="i" data-i="leave"></svg><span>Leave</span></button>
       </div>
-      <form class="yt-form" id="ytForm" hidden autocomplete="off">
-        <input class="input" id="ytUrl" inputmode="url" placeholder="Paste a YouTube link" aria-label="YouTube link">
-        <button class="btn primary" type="submit">Watch together</button>
-      </form>
       <p class="support" id="supportNote" hidden></p>
     </div>
 
@@ -351,6 +358,19 @@
     <p class="err" id="createErr" hidden></p>
     <div class="dlg-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit" id="createGo">Create group</button></div>
   </form>
+</dialog>
+
+<dialog id="ytDlg" aria-labelledby="ytTitle">
+  <div class="dlg">
+    <h2 id="ytTitle">Watch on YouTube</h2>
+    <form class="yt-form" id="ytForm" autocomplete="off" role="search">
+      <input class="input" id="ytUrl" type="search" enterkeyhint="search" placeholder="Search YouTube or paste a link" aria-label="Search YouTube or paste a link">
+      <button class="btn primary" type="submit" id="ytGo"><svg class="i" data-i="search"></svg><span>Search</span></button>
+    </form>
+    <p class="hint" id="ytHint"></p>
+    <div class="yt-results" id="ytResults" aria-live="polite"></div>
+    <div class="dlg-actions"><button class="btn" type="button" data-close>Close</button></div>
+  </div>
 </dialog>
 
 <div id="toast" role="status" aria-live="polite"></div>
@@ -481,6 +501,7 @@
   let cats = ['Movies & shows', 'YouTube', 'Music', 'Gaming', 'Study', 'Sports', 'Just chatting', 'Other'];
   let maxMedia = 8, maxCap = 50;
   let lobbyRooms = [];
+  let ytSearchOn = false;      // the server has a YouTube key, so search works
   let room = null;             // the group you are in
   let pendingJoin = '';        // code from an invite link
   let joining = false;
@@ -510,32 +531,71 @@
     } catch { return { ok: false, error: 'network' }; }
   }
 
+  // The browser retries a dropped stream by itself, but gives up for good if the server answers with an error
+  // (for example while a sleeping free server is still waking up). So this retries by hand with a growing pause.
+  let diag = 'checking', retryMs = 1500, retryTimer = null, checking = false, errorCount = 0;
+  const startedAt = Date.now();
+
   function connect() {
-    const url = '/events?sid=' + sid + '&name=' + encodeURIComponent(myName || 'Guest') + '&color=' + encodeURIComponent(myColor);
-    es = new EventSource(url);
-    es.onopen = () => { online = true; renderBanner(); };
-    es.onerror = () => { online = false; renderBanner(); };
-    es.onmessage = (e) => {
+    clearTimeout(retryTimer);
+    if (es) { try { es.close(); } catch { /* ignore */ } }
+    const src = new EventSource('/events?sid=' + sid + '&name=' + encodeURIComponent(myName || 'Guest') + '&color=' + encodeURIComponent(myColor));
+    es = src;
+    src.onopen = () => { online = true; retryMs = 1500; errorCount = 0; renderBanner(); };
+    src.onerror = () => {
+      online = false;
+      errorCount++;
+      renderBanner();
+      if (src.readyState === 2 && es === src) { // closed: the browser will not retry
+        retryTimer = setTimeout(connect, retryMs);
+        retryMs = Math.min(retryMs * 2, 10000);
+      }
+      checkServer();
+    };
+    src.onmessage = (e) => {
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
       try { onEvent(m); } catch (err) { console.error(err); }
     };
   }
 
+  // Works out why there is no connection: no Watchpair server here, server still waking, or no internet.
+  async function checkServer() {
+    if (checking || (online && myUid)) return;
+    checking = true;
+    try {
+      const r = await fetch('/healthz', { cache: 'no-store' });
+      const t = r.ok ? (await r.text()).trim() : '';
+      diag = t === 'ok' ? 'ok' : (r.status >= 502 && r.status <= 504) ? 'waking' : 'noserver';
+    } catch { diag = 'unreachable'; }
+    checking = false;
+    renderBanner();
+  }
+
+  function connMessage() {
+    if (myUid) return 'Connection lost. Trying to reconnect…';
+    if (diag === 'noserver') return 'This website is not running the Watchpair server, so groups cannot work. On Render it must be a Web Service started with "node server.js", not a Static Site.';
+    if (diag === 'unreachable') return "Can't reach the server. Check your internet connection.";
+    if (diag === 'ok' && errorCount >= 3) return 'The server is running but the live connection keeps failing. Try another network or browser.';
+    if (Date.now() - startedAt > 75000) return 'Still not connected. In Render, open your service and check its Logs tab, and that the Start Command is "node server.js".';
+    return 'Connecting to the server… After a quiet period the first visit can take up to a minute.';
+  }
+
   function renderBanner() {
     const b = $('#connBanner');
     if (online && myUid) { b.hidden = true; return; }
     b.hidden = false;
-    b.textContent = myUid
-      ? 'Connection lost. Trying to reconnect…'
-      : 'Connecting to the server… After a quiet period the first visit can take up to a minute.';
+    b.textContent = connMessage();
   }
+  setInterval(() => { if (!(online && myUid)) renderBanner(); }, 5000);
 
   function onEvent(m) {
     switch (m.type) {
       case 'welcome': {
         if (myUid && myUid !== m.uid && room) teardownRoom('The connection was reset. Please join your group again.');
         myUid = m.uid;
+        diag = 'ok';
+        ytSearchOn = !!m.ytSearch;
         if (Array.isArray(m.ice) && m.ice.length) ICE = m.ice;
         if (Array.isArray(m.cats)) cats = m.cats;
         maxMedia = m.maxMedia || maxMedia;
@@ -685,7 +745,7 @@
   }
 
   /* ---------- Dialogs ---------- */
-  const nameDlg = $('#nameDlg'), joinDlg = $('#joinDlg'), createDlg = $('#createDlg');
+  const nameDlg = $('#nameDlg'), joinDlg = $('#joinDlg'), createDlg = $('#createDlg'), ytDlg = $('#ytDlg');
   let pickColor = myColor;
 
   function openNameDlg() {
@@ -769,9 +829,9 @@
   $('#gCap').addEventListener('input', capHint);
   $('#createForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!myUid) { toast('Still connecting to the server. Try again in a moment.'); return; }
     const err = $('#createErr');
     err.hidden = true;
+    if (!myUid) { err.textContent = connMessage(); err.hidden = false; return; }
     const go = $('#createGo');
     go.disabled = true;
     const res = await api('create', {
@@ -819,7 +879,7 @@
   async function joinGroup(code, onError) {
     if (room || joining) return false;
     if (needName()) { pendingJoin = code; return false; }
-    if (!myUid) { toast('Still connecting to the server. Try again in a moment.'); return false; }
+    if (!myUid) { const msg = connMessage(); if (onError) onError(msg); else toast(msg, 8000); return false; }
     joining = true;
     const res = await api('join', { room: code });
     joining = false;
@@ -884,7 +944,7 @@
     const v = $('#stageVideo');
     v.srcObject = null;
     $('#soundBtn').hidden = true;
-    $('#ytForm').hidden = true;
+    if (ytDlg.open) ytDlg.close();
     $('#room').hidden = true;
     $('#lobby').hidden = false;
     clearHash();
@@ -1501,6 +1561,53 @@
     if (msg.a === 'play' || msg.a === 'pause' || msg.a === 'seek') ytApply(msg.a, t);
   }
 
+  /* ---------- YouTube search ---------- */
+  function openYtDialog() {
+    $('#ytResults').textContent = '';
+    $('#ytHint').textContent = ytSearchOn
+      ? 'Type words to search, or paste a YouTube link. Everyone in the group watches the same video in sync.'
+      : "Search isn't set up on this server yet, but you can paste a YouTube link here.";
+    if (!ytDlg.open) ytDlg.showModal();
+    setTimeout(() => $('#ytUrl').focus(), 30);
+  }
+  function fmtDur(s) {
+    s = Math.max(0, Math.floor(Number(s) || 0));
+    const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+    return (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(ss).padStart(2, '0');
+  }
+  function ytErrText(code) {
+    switch (code) {
+      case 'nokey': return "Search isn't set up on this server yet. Paste a YouTube link instead.";
+      case 'quota': return "YouTube search has reached its daily limit. Paste a link instead, or try again tomorrow.";
+      case 'slow': return 'You are searching very fast. Wait a few seconds and try again.';
+      case 'q': return 'Type at least 2 letters.';
+      case 'network': case 'session': return "Can't reach the server. Check your internet connection.";
+      default: return 'YouTube search did not work. Try again in a moment.';
+    }
+  }
+  async function searchYouTube(q) {
+    const box = $('#ytResults'), go = $('#ytGo');
+    box.textContent = '';
+    if (!ytSearchOn) { box.append(h('p', { class: 'err', text: ytErrText('nokey') })); return; }
+    box.append(h('p', { class: 'hint', text: 'Searching…' }));
+    go.disabled = true;
+    const res = await api('ytsearch', { q });
+    go.disabled = false;
+    box.textContent = '';
+    if (!res.ok) { box.append(h('p', { class: 'err', text: ytErrText(res.error) })); return; }
+    const items = (res.items || []).filter((it) => YT_ID.test(String(it.id)));
+    if (!items.length) { box.append(h('p', { class: 'hint', text: 'No videos found. Try different words.' })); return; }
+    items.forEach((it) => box.append(h('button', {
+      class: 'yres', type: 'button', title: it.title,
+      onclick: () => startYouTube({ id: it.id, start: 0 })
+    },
+      h('span', { class: 'ythumb' },
+        h('img', { src: 'https://i.ytimg.com/vi/' + it.id + '/mqdefault.jpg', alt: '', loading: 'lazy', onerror: (e) => e.target.remove() }),
+        it.dur ? h('span', { class: 'ydur', text: fmtDur(it.dur) }) : null),
+      h('span', { class: 'ytitle', text: it.title }),
+      h('span', { class: 'ych', text: it.channel }))));
+  }
+
   async function startYouTube(p) {
     if (!room) return;
     if (room.stage && room.stage.uid !== myUid) { toast(stageBusyMsg(), 5000); return; }
@@ -1509,7 +1616,7 @@
     if (!room) return;
     if (shareActive) stopShare(false);
     room.stage = res.stage;
-    $('#ytForm').hidden = true;
+    if (ytDlg.open) ytDlg.close();
     $('#ytUrl').value = '';
     renderRoom();
     await ytOpen(p.id, p.start, true);
@@ -1529,15 +1636,17 @@
     const st = room.stage;
     if (st && st.uid === myUid && st.type === 'yt') { stopYouTube(); return; }
     if (st && st.uid !== myUid) { toast(stageBusyMsg(), 5000); return; }
-    const f = $('#ytForm');
-    f.hidden = !f.hidden;
-    if (!f.hidden) $('#ytUrl').focus();
+    openYtDialog();
   });
   $('#ytForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    const p = parseYouTube($('#ytUrl').value);
-    if (!p) { toast("That doesn't look like a YouTube link."); return; }
-    startYouTube(p);
+    const v = $('#ytUrl').value.trim();
+    if (!v) return;
+    // A link plays straight away. Anything else is a search. (A single word is never treated as a video id,
+    // because "Oppenheimer" is exactly 11 letters, like an id.)
+    const link = /[./:]/.test(v) ? parseYouTube(v) : null;
+    if (link) { startYouTube(link); return; }
+    searchYouTube(v);
   });
   $('#leaveBtn').addEventListener('click', leaveGroup);
   $('#copyCode').addEventListener('click', () => room && copyText(room.id, 'Group code copied.'));
