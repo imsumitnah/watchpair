@@ -1,0 +1,13 @@
+{
+  "name": "watchpair",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Watch together: groups, voice, screen sharing and YouTube sync",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
